@@ -1,5 +1,3 @@
-"""Dataset utilities: loading BIO data and aligning labels to subwords."""
-
 from __future__ import annotations
 
 import json
@@ -19,13 +17,19 @@ def read_jsonl(path: str | Path) -> list[dict]:
     return [json.loads(l) for l in open(path, encoding="utf-8")]
 
 
-def load_ner(data_dir: str | Path = "data/processed", augment: bool = False,
-             aug_copies: int = 1, seed: int = 42) -> DatasetDict:
+def load_ner(
+    data_dir: str | Path = "data/processed",
+    augment: bool = False,
+    aug_copies: int = 1,
+    seed: int = 42,
+) -> DatasetDict:
     data_dir = Path(data_dir)
     splits = {}
     for split in ["train", "validation", "test"]:
-        rows = [{"tokens": ex["tokens"], "ner_tags": ex["ner_tags"]}
-                for ex in read_jsonl(data_dir / f"ner_{split}.jsonl")]
+        rows = [
+            {"tokens": ex["tokens"], "ner_tags": ex["ner_tags"]}
+            for ex in read_jsonl(data_dir / f"ner_{split}.jsonl")
+        ]
         if split == "train" and augment:
             rng = random.Random(seed)
             extra = []
@@ -40,9 +44,16 @@ def load_ner(data_dir: str | Path = "data/processed", augment: bool = False,
     return DatasetDict(splits)
 
 
-def tokenize_and_align(batch, tokenizer, max_length: int = 256, label_all: bool = False):
+def tokenize_and_align(
+    batch, tokenizer, max_length: int = 256, label_all: bool = False
+):
     """Label the first subword of each word; other subwords get -100 (ignored)."""
-    enc = tokenizer(batch["tokens"], is_split_into_words=True, truncation=True, max_length=max_length)
+    enc = tokenizer(
+        batch["tokens"],
+        is_split_into_words=True,
+        truncation=True,
+        max_length=max_length,
+    )
     all_labels = []
     for i, tags in enumerate(batch["ner_tags"]):
         word_ids = enc.word_ids(batch_index=i)
@@ -55,7 +66,9 @@ def tokenize_and_align(batch, tokenizer, max_length: int = 256, label_all: bool 
             else:
                 if label_all:
                     t = tags[wid]
-                    labs.append(LABEL2ID["I-" + t[2:]] if t.startswith("B-") else LABEL2ID[t])
+                    labs.append(
+                        LABEL2ID["I-" + t[2:]] if t.startswith("B-") else LABEL2ID[t]
+                    )
                 else:
                     labs.append(-100)
             prev = wid
