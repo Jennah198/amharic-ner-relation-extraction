@@ -1,23 +1,3 @@
-"""Amharic text normalization and cleaning.
-
-Amharic is written in the Ge'ez (Fidel) abugida. Several letters that were once
-distinct phonemes are now pronounced identically, so the same word is spelled
-in several ways ("ሀይል" / "ኃይል" / "ሐይል"). For NLP this splits one word into
-many surface forms and fragments both vocabularies and statistics.
-
-This module provides:
-
-* ``normalize_chars``   – a pure character-level mapping (length-preserving per
-  token, never adds or removes whitespace). Safe to apply to pre-tokenized,
-  BIO-labelled data without breaking label alignment.
-* ``clean_text``        – document-level noise stripping for scraped text
-  (HTML remnants, URLs, emojis, mentions, repeated punctuation ...).
-* ``handle_code_switching`` – policy for Latin-script tokens embedded in
-  Amharic text (keep / tag / drop).
-* ``split_sentences``   – sentence segmentation on Ethiopic punctuation.
-* ``normalize``         – full pipeline used for raw corpora and at inference.
-"""
-
 from __future__ import annotations
 
 import html
@@ -50,15 +30,25 @@ for src, dst in _FAMILY_MAP.items():
 
 # Fourth-order (-a) of the h and glottal families is pronounced the same as the
 # first order, writers use them interchangeably: ሃ == ሀ, ኣ == አ.
-_CHAR_MAP.update({
-    "ሃ": "ሀ", "ሓ": "ሀ", "ኃ": "ሀ",
-    "ኣ": "አ", "ዓ": "አ",
-})
+_CHAR_MAP.update(
+    {
+        "ሃ": "ሀ",
+        "ሓ": "ሀ",
+        "ኃ": "ሀ",
+        "ኣ": "አ",
+        "ዓ": "አ",
+    }
+)
 
 # Rare / archaic labialized spellings -> their common modern forms
-_CHAR_MAP.update({
-    "ቍ": "ቁ", "ኵ": "ኩ", "ጕ": "ጉ", "ዃ": "ኳ",
-})
+_CHAR_MAP.update(
+    {
+        "ቍ": "ቁ",
+        "ኵ": "ኩ",
+        "ጕ": "ጉ",
+        "ዃ": "ኳ",
+    }
+)
 
 # Two-character sequences that writers use instead of a labialized letter.
 # e.g. "ሉዋ" -> "ሏ", "ቱዋ" -> "ቷ". Applied with regex on the 2nd-order + ዋ.
@@ -69,8 +59,8 @@ def _build_labial_map() -> dict[str, str]:
     m = {}
     for base in _LABIAL_BASES:
         b = ord(base)
-        second = chr(b + 1)       # -u order
-        labial = chr(b + 7)       # -wa order (8th slot in the block)
+        second = chr(b + 1)  # -u order
+        labial = chr(b + 7)  # -wa order (8th slot in the block)
         if unicodedata.name(labial, "").endswith("WA"):
             m[second + "ዋ"] = labial
     return m
@@ -84,24 +74,32 @@ _ETH_DIGITS = {chr(0x1369 + i): str(i + 1) for i in range(9)}
 
 # Punctuation normalization
 _PUNCT_MAP = {
-    "፡፡": "።",   # two word-separators typed instead of full stop
+    "፡፡": "።",  # two word-separators typed instead of full stop
     "::": "።",
-    "፡": " ",    # traditional word separator -> space
-    "፥": "፣",    # colon-like comma variant
-    "“": '"', "”": '"', "„": '"', "«": '"', "»": '"',
-    "‘": "'", "’": "'",
-    "–": "-", "—": "-",
+    "፡": " ",  # traditional word separator -> space
+    "፥": "፣",  # colon-like comma variant
+    "“": '"',
+    "”": '"',
+    "„": '"',
+    "«": '"',
+    "»": '"',
+    "‘": "'",
+    "’": "'",
+    "–": "-",
+    "—": "-",
 }
 
 ETHIOPIC_RE = re.compile(r"[ሀ-፿ᎀ-᎟ⶀ-⷟꬀-꬯]")
-LATIN_WORD_RE = re.compile(r"(?<![A-Za-z])[A-Za-z][A-Za-z'\-]*(?![A-Za-z])")  # no \b: Fidel letters are \w too
+LATIN_WORD_RE = re.compile(
+    r"(?<![A-Za-z])[A-Za-z][A-Za-z'\-]*(?![A-Za-z])"
+)  # no \b: Fidel letters are \w too
 URL_RE = re.compile(r"https?://\S+|www\.\S+")
 EMAIL_RE = re.compile(r"\S+@\S+\.\S+")
 MENTION_RE = re.compile(r"(?<!\w)[@#][\wሀ-፿]+")
 HTML_TAG_RE = re.compile(r"<[^>]+>")
 EMOJI_RE = re.compile(
-    "[\U0001F000-\U0001FAFF\U00002700-\U000027BF\U0001F900-\U0001F9FF"
-    "\U00002600-\U000026FF️‍]+"
+    "[\U0001f000-\U0001faff\U00002700-\U000027bf\U0001f900-\U0001f9ff"
+    "\U00002600-\U000026ff️‍]+"
 )
 MULTISPACE_RE = re.compile(r"[ \t ​]+")
 REPEAT_PUNCT_RE = re.compile(r"([።፣፤!?.,])\1+")
@@ -147,7 +145,9 @@ def clean_text(text: str) -> str:
     text = EMAIL_RE.sub(" ", text)
     text = MENTION_RE.sub(" ", text)
     text = EMOJI_RE.sub(" ", text)
-    text = "".join(ch for ch in text if unicodedata.category(ch)[0] != "C" or ch in "\n\t")
+    text = "".join(
+        ch for ch in text if unicodedata.category(ch)[0] != "C" or ch in "\n\t"
+    )
     return text
 
 
