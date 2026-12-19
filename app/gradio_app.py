@@ -1,11 +1,3 @@
-"""Gradio web UI.
-
-Two modes:
-* ``AMNER_API_URL`` set  -> thin client of the FastAPI backend (deployment mode)
-* otherwise              -> runs the spaCy pipeline in-process (HF Spaces mode)
-
-Run:  python app/gradio_app.py      (http://127.0.0.1:7860)
-"""
 
 from __future__ import annotations
 
