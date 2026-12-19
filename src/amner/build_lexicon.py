@@ -1,11 +1,3 @@
-"""Build the word-frequency lexicon that constrains clitic stripping.
-
-The lexicon (``src/amner/resources/amharic_lexicon.tsv``, word<TAB>count,
-count >= 3) is computed from the normalized unlabelled corpus plus the
-MasakhaNER *training* tokens. It is small, versioned with the code and shipped
-with the web app so that the analyzer behaves identically everywhere.
-"""
-
 from __future__ import annotations
 
 import json
