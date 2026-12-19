@@ -1,5 +1,3 @@
-"""One entry point used by the FastAPI backend, the Gradio UI and the HF Space."""
-
 from __future__ import annotations
 
 import os
@@ -25,10 +23,27 @@ def analyze(text: str, model_dir: str = DEFAULT_MODEL, quantize: bool = True) ->
     return {
         "input": text,
         "normalized_text": doc.text,
-        "entities": [{"text": e.text, "label": e.label_, "lemma": e._.lemma_am, "score": e._.score,
-                      "start_char": e.start_char, "end_char": e.end_char} for e in doc.ents],
+        "entities": [
+            {
+                "text": e.text,
+                "label": e.label_,
+                "lemma": e._.lemma_am,
+                "score": e._.score,
+                "start_char": e.start_char,
+                "end_char": e.end_char,
+            }
+            for e in doc.ents
+        ],
         "relations": doc._.relations,
-        "tokens": [{"text": t.text, "prefix": t._.prefix, "stem": t._.stem, "suffix": t._.suffix,
-                    "bio": (t.ent_iob_ + "-" + t.ent_type_) if t.ent_type_ else "O"} for t in doc],
+        "tokens": [
+            {
+                "text": t.text,
+                "prefix": t._.prefix,
+                "stem": t._.stem,
+                "suffix": t._.suffix,
+                "bio": (t.ent_iob_ + "-" + t.ent_type_) if t.ent_type_ else "O",
+            }
+            for t in doc
+        ],
         "latency_ms": round(ms, 1),
     }
