@@ -1,0 +1,36 @@
+# Names that begin or end like an Amharic clitic and must never be stripped.
+# One per line, any spelling (it is normalized on load). Text after # is ignored.
+የመን        # Yemen
+የሺ
+የማነ
+የኔነህ
+በላይ
+በቀለ
+በረከት
+በየነ
+በዛብህ
+በርሊን       # Berlin
+ቤጂንግ      # Beijing
+ለማ
+ለገሠ
+ለይላ
+ለንደን       # London
+ከበደ
+ከድር
+ከተማ
+ከፍያለው
+አዳም
+አብርሃም
+ኢብራሂም
+ማርያም
+ኢየሩሳሌም    # Jerusalem
+ቤተልሔም
+ሰላም
+ኤፍሬም
+ዊልያም
+ቬትናም       # Vietnam
+ሱዳን        # Sudan
+ኢራን        # Iran
+ጃፓን        # Japan
+ሊባኖስ      # Lebanon
+ዮርዳኖስ     # Jordan
