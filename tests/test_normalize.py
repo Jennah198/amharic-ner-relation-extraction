@@ -1,5 +1,8 @@
+import time
+
 from amner.normalize import (ethiopic_ratio, handle_code_switching, is_good_sentence, normalize,
-                             normalize_chars, normalize_token, split_sentences)
+                             normalize_chars, normalize_token, normalize_with_offsets,
+                             split_sentences)
 
 
 def test_homophones_collapse_to_canonical_family():
@@ -48,3 +51,30 @@ def test_sentence_split_and_filter():
     assert is_good_sentence("ይህ በጣም ረጅም የአማርኛ ዓረፍተ ነገር ነው")
     assert not is_good_sentence("This is English only text here")
     assert ethiopic_ratio("abc") == 0.0
+
+
+def test_ethiopic_numbers_are_converted_as_a_whole():
+    assert normalize_chars("፲፪") == "12"
+    assert normalize_chars("፳፻፲፯") == "2017"
+    assert normalize_chars("፲፱፻፺፱") == "1999"
+    assert normalize_chars("፼") == "10000"
+
+
+def test_offsets_agree_with_normalize():
+    raw = " <b>ዜና</b> ዐቢይ፡፡ ፳፻፲፯ ሉዋንዳ &amp; a@b.com\n\nሠላም!!! 😀"
+    out, spans = normalize_with_offsets(raw)
+    assert out == normalize(raw) and len(spans) == len(out)
+    i = out.index("2017")
+    assert raw[spans[i][0]:spans[i + 3][1]] == "፳፻፲፯"
+    assert raw[slice(*spans[out.index("አቢይ")])] == "ዐ"
+
+
+def test_line_break_ends_a_sentence():
+    assert split_sentences("ርዕስ\nዜና ነው።") == ["ርዕስ", "ዜና ነው።"]
+
+
+def test_long_text_without_spaces_is_fast():
+    t = time.perf_counter()
+    for ch in ("ሀ", "a", "<", "@"):
+        normalize(ch * 20000)
+    assert time.perf_counter() - t < 2

@@ -53,3 +53,17 @@ def test_morph_augment_changes_clitics_but_not_labels():
     assert new_labs == labs and len(new_toks) == len(toks)
     assert new_toks[1] == "እና" and new_toks[3] == "ተስማሙ"   # non-entities untouched
     assert new_toks != toks
+
+
+def test_names_that_look_like_clitic_plus_word_are_kept():
+    from amner.morphology import DEFAULT_ANALYZER as an
+    for name in ["የመን", "በላይ", "ከድር", "አዳም", "አብርሀም", "ማርያም", "ሱዳን"]:
+        assert an.lemma_span([name]) == name
+    assert an.lemma_span(["በየመን"]) == "የመን"
+    assert an.lemma_span(["የኢትዮጵያ"]) == "ኢትዮጵያ"
+    assert an.lemma_span(["የክልሉ", "ቤት"]) == "ክልሉ ቤት"
+    assert an.lemma_span(["የWHO"]) == "WHO"
+
+
+def test_lemma_keeps_original_spacing():
+    assert LEX.lemma_span(["2015", "አ", ".", "ም"], [True, False, False, True]) == "2015 አ.ም"

@@ -25,11 +25,13 @@ a prefix is only removed if the remaining stem is a known word.
 from __future__ import annotations
 
 import random
+import re
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from .bio import bio_to_spans
+from .normalize import normalize_chars
 
 # Longest first, so "እንደ" wins over nothing and "ከነ" over "ከ".
 PREFIXES = ["እንደ", "እስከ", "ወደ", "ስለ", "ከነ", "በነ", "ለነ", "የነ", "ከ", "በ", "ለ", "የ"]
@@ -55,6 +57,16 @@ class Analysis:
 
 
 LEXICON_PATH = Path(__file__).resolve().parent / "resources" / "amharic_lexicon.tsv"
+# Names that look like clitic + word (የመን is Yemen, not የ + መን). Edit freely.
+NAMES_PATH = Path(__file__).resolve().parent / "resources" / "protected_names.txt"
+_LATIN_START = re.compile(r"[A-Za-z]")
+
+
+def load_names(path: Path = NAMES_PATH) -> frozenset[str]:
+    if not path.exists():
+        return frozenset()
+    lines = (l.partition("#")[0].strip() for l in path.read_text(encoding="utf-8").splitlines())
+    return frozenset(normalize_chars(l) for l in lines if l)
 
 
 @dataclass
@@ -75,6 +87,7 @@ class MorphAnalyzer:
     freq: Counter = field(default_factory=Counter)
     min_freq: int = 3
     rel_freq: float = 0.1
+    names: frozenset = field(default_factory=frozenset)
 
     @property
     def use_lexicon(self) -> bool:
@@ -93,7 +106,7 @@ class MorphAnalyzer:
             w, _, c = line.rstrip("\n").partition("\t")
             if c:
                 freq[w] = int(c)
-        return cls(freq=freq)
+        return cls(freq=freq, names=load_names())
 
     def save_lexicon(self, path: Path = LEXICON_PATH, min_freq: int = 3) -> int:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -113,7 +126,21 @@ class MorphAnalyzer:
                 if len(stem) >= MIN_STEM and (p or s):
                     yield p, stem, s
 
+    def _is_whole_word(self, word: str) -> bool:
+        """True if the word itself regularly takes prefixes (በየመን, ከየመን), which
+        a word that already starts with a clitic hardly ever does."""
+        # በየ-/ከየ- is also the distributive "each" (በየክልሉ), so የ- words need more proof
+        need = 4 if word.startswith("የ") else 2
+        return sum(self.freq.get(p + word, 0) >= self.min_freq for p in "በከለየ") >= need
+
     def analyze(self, word: str) -> Analysis:
+        if word in self.names:
+            return Analysis(word, "", word, "")
+        for p, stem, s in self._candidates(word):
+            if stem in self.names:
+                return Analysis(word, p, stem, s)
+            if p and not s and _LATIN_START.match(stem):  # የWHO -> የ + WHO
+                return Analysis(word, p, stem, "")
         if not self.use_lexicon:
             prefix = next((p for p in PREFIXES if word.startswith(p) and len(word) - len(p) >= MIN_STEM), "")
             rest = word[len(prefix):]
@@ -121,9 +148,15 @@ class MorphAnalyzer:
             return Analysis(word, prefix, rest[: len(rest) - len(suffix)], suffix)
         fw = self.freq.get(word, 0)
         best, best_key = None, None
+        whole = self._is_whole_word(word)
         for p, stem, s in self._candidates(word):
             fs = self.freq.get(stem, 0)
             if fs < self.min_freq or fs < self.rel_freq * fw:
+                continue
+            # The low rel_freq only makes sense for prefixes (genitives are often
+            # more frequent than the bare name). A suffixed form that is more
+            # frequent than its "stem" is a word of its own: አብርሀም, አዳም, ማርያም.
+            if (p and whole) or (s and fs < fw):
                 continue
             key = (fs, len(p) + len(s))
             if best_key is None or key > best_key:
@@ -140,10 +173,11 @@ class MorphAnalyzer:
         a = self.analyze(word)
         return a.prefix + a.stem, a.suffix
 
-    def lemma_span(self, tokens: list[str]) -> str:
+    def lemma_span(self, tokens: list[str], spaces: list[bool] | None = None) -> str:
         """Canonical form of a (multi-token) entity: strip the prefix of the
         first token and the suffix of the last token only (inner tokens of a
-        name are left untouched)."""
+        name are left untouched). ``spaces[i]`` says whether token ``i`` is
+        followed by a space, so አ.ም is not printed as "አ . ም"."""
         if not tokens:
             return ""
         toks = list(tokens)
@@ -151,7 +185,8 @@ class MorphAnalyzer:
             return self.analyze(toks[0]).stem
         toks[0] = self.strip_prefix(toks[0])[1]
         toks[-1] = self.strip_suffix(toks[-1])[0]
-        return " ".join(toks)
+        gaps = [" " if spaces is None or sp else "" for sp in (spaces or toks)[: len(toks) - 1]]
+        return "".join(t + g for t, g in zip(toks, gaps + [""]))
 
 
 DEFAULT_ANALYZER = MorphAnalyzer.load()

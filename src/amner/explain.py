@@ -13,7 +13,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from .morphology import DEFAULT_ANALYZER
-from .normalize import (EMAIL_RE, EMOJI_RE, LATIN_WORD_RE, MENTION_RE, URL_RE, clean_text, normalize,
+from .normalize import (_LABIAL_RE, EMAIL_RE, EMOJI_RE, ETH_NUMBER_RE, HTML_TAG_RE, LATIN_WORD_RE, MENTION_RE, URL_RE, clean_text, normalize,
                         normalize_chars)
 
 _PUNCT_CHANGES = {"፡": "፡ (separator)→space/።", "፥": "፥→፣", "“": "“→\"", "”": "”→\"", "«": "«→\"", "»": "»→\""}
@@ -34,17 +34,26 @@ def normalization_diff(text: str) -> dict:
     emojis) is labelled "removed".
     """
     removed_spans = []
-    for rx in (URL_RE, EMAIL_RE, MENTION_RE, EMOJI_RE):
+    for rx in (HTML_TAG_RE, URL_RE, EMAIL_RE, MENTION_RE, EMOJI_RE):
         removed_spans += [(m.start(), m.end()) for m in rx.finditer(text)]
     removed = [False] * len(text)
     for s, e in removed_spans:
         for i in range(s, e):
             removed[i] = True
 
+    # letters that only change as a group: ፳፻፲፯→2017, ሉዋ→ሏ
+    groups = {m.start(): m.group(0) for rx in (ETH_NUMBER_RE, _LABIAL_RE) if rx for m in rx.finditer(text)}
+    skip_to = 0
+
     segments: list[tuple[str, str | None]] = []
     changes = Counter()
     buf = ""
     for i, ch in enumerate(text):
+        if i < skip_to:
+            continue
+        if i in groups and not removed[i]:
+            ch = groups[i]
+            skip_to = i + len(ch)
         if removed[i]:
             label = "removed"
         else:

@@ -1,3 +1,11 @@
+"""Amharic text normalization and cleaning.
+
+``normalize`` runs one ordered table of regex steps (``_STEPS``).
+``normalize_with_offsets`` runs the *same* table while remembering which raw
+characters each output character came from, so results can be highlighted in the
+text the user actually typed.
+"""
+
 from __future__ import annotations
 
 import html
@@ -69,8 +77,26 @@ def _build_labial_map() -> dict[str, str]:
 _LABIAL_MAP = _build_labial_map()
 _LABIAL_RE = re.compile("|".join(map(re.escape, _LABIAL_MAP))) if _LABIAL_MAP else None
 
-# Ethiopic digits ፩..፱, ፲.. -> Arabic numerals for the simple 1-9 case.
-_ETH_DIGITS = {chr(0x1369 + i): str(i + 1) for i in range(9)}
+# Ethiopic numerals are not positional: ፲፪ is 10+2 and ፳፻፲፯ is 20*100+10+7, so a
+# whole run has to be converted at once.
+_ETH_VALUES = {chr(0x1369 + i): i + 1 for i in range(9)}
+_ETH_VALUES.update({chr(0x1372 + i): (i + 1) * 10 for i in range(9)})
+ETH_NUMBER_RE = re.compile(r"[፩-፼]+")
+
+
+def ethiopic_to_int(run: str) -> int:
+    """Value of a run of Ethiopic numerals (፳፻፲፯ -> 2017)."""
+    total = hundreds = units = 0
+    for ch in run:
+        if ch == "፻":
+            hundreds += (units or 1) * 100
+            units = 0
+        elif ch == "፼":
+            total = (total + hundreds + units or 1) * 10000
+            hundreds = units = 0
+        else:
+            units += _ETH_VALUES[ch]
+    return total + hundreds + units
 
 # Punctuation normalization
 _PUNCT_MAP = {
@@ -94,29 +120,36 @@ LATIN_WORD_RE = re.compile(
     r"(?<![A-Za-z])[A-Za-z][A-Za-z'\-]*(?![A-Za-z])"
 )  # no \b: Fidel letters are \w too
 URL_RE = re.compile(r"https?://\S+|www\.\S+")
-EMAIL_RE = re.compile(r"\S+@\S+\.\S+")
+# Bounded repeats: the former \S+@\S+\.\S+ took seconds on long text without spaces.
+EMAIL_RE = re.compile(
+    r"[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9\-]{1,63}(?:\.[A-Za-z0-9\-]{1,63})+"
+)
 MENTION_RE = re.compile(r"(?<!\w)[@#][\wሀ-፿]+")
-HTML_TAG_RE = re.compile(r"<[^>]+>")
+HTML_TAG_RE = re.compile(r"</?[A-Za-z!][^<>]*>")
 EMOJI_RE = re.compile(
     "[\U0001f000-\U0001faff\U00002700-\U000027bf\U0001f900-\U0001f9ff"
     "\U00002600-\U000026ff️‍]+"
 )
 MULTISPACE_RE = re.compile(r"[ \t ​]+")
 REPEAT_PUNCT_RE = re.compile(r"([።፣፤!?.,])\1+")
-SENT_SPLIT_RE = re.compile(r"(?<=[።!?፧])\s+")
+SENT_SPLIT_RE = re.compile(r"(?<=[።!?፧])\s+|\n+")
+
+
+def _sub_chars(text: str) -> str:
+    return "".join(_CHAR_MAP.get(ch, ch) for ch in text)
 
 
 def normalize_chars(text: str) -> str:
-    """Character-level homophone + labial + digit normalization.
+    """Character-level homophone + labial + numeral normalization.
 
-    Guarantees: does not insert or delete whitespace *between* tokens other
-    than collapsing two-char labial sequences inside a token, so it is safe on
-    a single pre-tokenized token.
+    Never inserts or deletes whitespace, so it is safe on a single
+    pre-tokenized, BIO-labelled token.
     """
     text = unicodedata.normalize("NFC", text)
     if _LABIAL_RE is not None:
         text = _LABIAL_RE.sub(lambda m: _LABIAL_MAP[m.group(0)], text)
-    return "".join(_CHAR_MAP.get(ch, _ETH_DIGITS.get(ch, ch)) for ch in text)
+    text = ETH_NUMBER_RE.sub(lambda m: str(ethiopic_to_int(m.group(0))), text)
+    return _sub_chars(text)
 
 
 def normalize_token(token: str) -> str:
@@ -127,28 +160,54 @@ def normalize_token(token: str) -> str:
     return out or token
 
 
-def normalize_punct(text: str) -> str:
-    for k, v in _PUNCT_MAP.items():
-        text = text.replace(k, v)
-    text = REPEAT_PUNCT_RE.sub(r"\1", text)
-    # Put a space before/after Ethiopic sentence & clause punctuation so that a
-    # whitespace tokenizer separates it from words.
-    text = re.sub(r"\s*([።፣፤፦፧])\s*", r" \1 ", text)
+def _drop_control(m: re.Match) -> str:
+    return "" if unicodedata.category(m.group(0))[0] == "C" else m.group(0)
+
+
+# (pattern, replacement) in order. Both normalize() and normalize_with_offsets()
+# use this table, so the two can never disagree.
+_CLEAN_STEPS = [
+    (re.compile(r"&(?:#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});?"),
+     lambda m: html.unescape(m.group(0))),
+    (HTML_TAG_RE, " "),
+    (URL_RE, " "),
+    (EMAIL_RE, " "),
+    (MENTION_RE, " "),
+    (EMOJI_RE, " "),
+    (re.compile(r"[^ \n\tሀ-፿A-Za-z0-9]"), _drop_control),
+]
+_CHAR_STEPS = [
+    # base letter + combining marks -> composed form
+    (re.compile(r"[^\W\d_][\u0300-\u036f]+"),
+     lambda m: unicodedata.normalize("NFC", m.group(0))),
+    *([(_LABIAL_RE, lambda m: _LABIAL_MAP[m.group(0)])] if _LABIAL_RE else []),
+    (ETH_NUMBER_RE, lambda m: str(ethiopic_to_int(m.group(0)))),
+    (re.compile("[" + "".join(_CHAR_MAP) + "]"), lambda m: _CHAR_MAP[m.group(0)]),
+]
+_SPACE_STEPS = [
+    (MULTISPACE_RE, " "),
+    (re.compile(r" ?\n ?"), "\n"),
+    (re.compile(r"\n+"), "\n"),
+]
+_PUNCT_STEPS = [
+    (re.compile("|".join(map(re.escape, _PUNCT_MAP))), lambda m: _PUNCT_MAP[m.group(0)]),
+    (REPEAT_PUNCT_RE, lambda m: m.group(1)),
+    # Space around Ethiopic punctuation so a whitespace tokenizer separates it.
+    # A line break after it is kept: it is a sentence boundary.
+    (re.compile(r" ?([።፣፤፦፧])"), lambda m: f" {m.group(1)} "),
+]
+_STEPS = _CLEAN_STEPS + _CHAR_STEPS + _SPACE_STEPS + _PUNCT_STEPS + _SPACE_STEPS
+
+
+def _run(text: str, steps) -> str:
+    for rx, repl in steps:
+        text = rx.sub(repl, text)
     return text
 
 
 def clean_text(text: str) -> str:
     """Strip markup and social-media noise from scraped text."""
-    text = html.unescape(text)
-    text = HTML_TAG_RE.sub(" ", text)
-    text = URL_RE.sub(" ", text)
-    text = EMAIL_RE.sub(" ", text)
-    text = MENTION_RE.sub(" ", text)
-    text = EMOJI_RE.sub(" ", text)
-    text = "".join(
-        ch for ch in text if unicodedata.category(ch)[0] != "C" or ch in "\n\t"
-    )
-    return text
+    return _run(text, _CLEAN_STEPS)
 
 
 def ethiopic_ratio(text: str) -> float:
@@ -180,13 +239,38 @@ def split_sentences(text: str) -> list[str]:
 
 def normalize(text: str, code_switch: str = "keep") -> str:
     """Full normalization used for raw corpora *and* at inference time."""
-    text = clean_text(text)
-    text = normalize_chars(text)
-    text = normalize_punct(text)
-    text = handle_code_switching(text, code_switch)
-    text = MULTISPACE_RE.sub(" ", text)
-    text = re.sub(r" *\n *", "\n", text)
+    text = _run(text, _STEPS)
+    if code_switch != "keep":
+        text = _run(handle_code_switching(text, code_switch), _SPACE_STEPS)
     return text.strip()
+
+
+def normalize_with_offsets(text: str) -> tuple[str, list[tuple[int, int]]]:
+    """``normalize(text)`` plus, for every output character, the ``(start, end)``
+    range of raw characters it came from."""
+    spans = [(i, i + 1) for i in range(len(text))]
+    for rx, repl in _STEPS:
+        out, out_spans, pos = [], [], 0
+        for m in rx.finditer(text):
+            a, b = m.span()
+            new = repl(m) if callable(repl) else repl
+            if new == m.group(0):
+                continue
+            out.append(text[pos:a])
+            out_spans += spans[pos:a]
+            whole = (spans[a][0], spans[b - 1][1])
+            for ch in new:
+                k = m.group(0).find(ch)
+                out_spans.append(spans[a + k] if k >= 0 else whole)
+            out.append(new)
+            pos = b
+        if pos:
+            out.append(text[pos:])
+            out_spans += spans[pos:]
+            text, spans = "".join(out), out_spans
+    lead = len(text) - len(text.lstrip())
+    text = text.strip()
+    return text, spans[lead : lead + len(text)]
 
 
 def is_good_sentence(sent: str, min_tokens: int = 4, min_ethiopic: float = 0.6) -> bool:
