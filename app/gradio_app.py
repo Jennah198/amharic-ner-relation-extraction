@@ -1,4 +1,12 @@
 
+"""Gradio UI, used for the Hugging Face Space (the main site is ``web/``).
+
+* ``AMNER_API_URL`` set -> thin client of the FastAPI backend
+* otherwise             -> runs the pipeline in-process
+
+Run:  python app/gradio_app.py      (http://127.0.0.1:7860)
+"""
+
 from __future__ import annotations
 
 import os
@@ -16,14 +24,24 @@ EXAMPLES = [
     "ሰኞ ዕለት የአማራ ክልል ርዕሰ መስተዳድር በባሕር ዳር ከተማ ለጋዜጠኞች መግለጫ ሰጥተዋል።",
 ]
 
-COLORS = {"PER": "#f4a261", "ORG": "#2a9d8f", "LOC": "#457b9d", "DATE": "#e9c46a"}
+MAX_CHARS = 10_000
+# dark enough for the white label text (contrast >= 4.5:1)
+COLORS = {"PER": "#7c3aed", "ORG": "#0f766e", "LOC": "#1d4ed8", "DATE": "#a14a07"}
 
 
 def _call(endpoint: str, text: str) -> dict:
     """POST to the FastAPI backend if configured, otherwise run in-process."""
+    if len(text) > MAX_CHARS:
+        raise gr.Error(f"The text has {len(text):,} characters; the limit is {MAX_CHARS:,}. Please shorten it.")
     if API_URL:
-        r = requests.post(f"{API_URL}/{endpoint}", json={"text": text}, timeout=120)
-        r.raise_for_status()
+        try:
+            r = requests.post(f"{API_URL}/{endpoint}", json={"text": text}, timeout=120)
+        except requests.RequestException:
+            raise gr.Error("The analysis server is not reachable. Start the API and try again.")
+        if r.status_code == 429:
+            raise gr.Error("Too many requests. Please wait a minute.")
+        if not r.ok:
+            raise gr.Error("The analysis failed. Please try again.")
         return r.json()
     from amner import explain, service
     return {"analyze": service.analyze, "normalize": explain.normalization_diff,
@@ -70,21 +88,21 @@ def run_tokenize(text: str):
 
 def run(text: str):
     if not text.strip():
-        return [], [], [], {}, ""
+        return [], [], [], [], ""
     res = _analyze(text)
     norm = res["normalized_text"]
     highlighted, pos = [], 0
     for e in res["entities"]:
-        if e["start_char"] > pos:
-            highlighted.append((norm[pos:e["start_char"]], None))
-        highlighted.append((norm[e["start_char"]:e["end_char"]], e["label"]))
-        pos = e["end_char"]
-    if pos < len(norm):
-        highlighted.append((norm[pos:], None))
-    ents = [[e["text"], e["label"], e["lemma"], e["score"]] for e in res["entities"]]
-    rels = [[r["head"], r["relation"], r["tail"], r["trigger"]] for r in res["relations"]]
+        if e["raw_start"] > pos:
+            highlighted.append((text[pos:e["raw_start"]], None))
+        highlighted.append((e["raw_text"], e["label"]))
+        pos = e["raw_end"]
+    if pos < len(text):
+        highlighted.append((text[pos:], None))
+    ents = [[e["raw_text"], e["label"], e["display"], e["score"]] for e in res["entities"]]
+    rels = [[r["head_display"], r["relation"], r["tail_display"], r["trigger"]] for r in res["relations"]]
     morph = [[t["text"], t["prefix"], t["stem"], t["suffix"], t["bio"]] for t in res["tokens"]]
-    info = f"Normalized input: {norm}\n\nLatency: {res['latency_ms']} ms" + (f"  ·  backend: {API_URL}" if API_URL else "  ·  in-process")
+    info = f"Normalized input: {norm}" + ("" if ents else "\n\nNo names or dates were found in this text.")
     return highlighted, ents, rels, morph, info
 
 
@@ -102,7 +120,7 @@ with gr.Blocks(title="Amharic NER & Relation Extraction") as demo:
             out_hl = gr.HighlightedText(label="Entities", color_map=COLORS, combine_adjacent=False)
             info = gr.Textbox(label="Details", lines=3)
     with gr.Tab("Entities"):
-        out_ents = gr.Dataframe(headers=["entity (surface)", "type", "lemma (clitics stripped)", "confidence"])
+        out_ents = gr.Dataframe(headers=["entity (surface)", "type", "lemma (clitics stripped)", "model score"])
     with gr.Tab("Relations"):
         out_rels = gr.Dataframe(headers=["head", "relation", "tail", "trigger"])
     with gr.Tab("Morphology"):

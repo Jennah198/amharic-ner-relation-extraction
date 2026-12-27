@@ -19,7 +19,7 @@ echo "== 3. Tokenization"
 python -m amner.tokenization --base-model "$BASE"
 
 echo "== 4. Model adaptation"
-python -m amner.train_mlm --base-model "$BASE" --out artifacts/mlm_dapt --name dapt --max-steps 800
+python -m amner.train_mlm --base-model "$BASE" --extended-tokenizer artifacts/tokenizers/backbone_extended --out artifacts/mlm_dapt --name dapt --max-steps 800
 python -m amner.train_ner --model "$BASE"             --name base_full
 python -m amner.train_ner --model artifacts/mlm_dapt  --name dapt_full
 python -m amner.train_ner --model artifacts/mlm_dapt  --name dapt_lora --mode lora
