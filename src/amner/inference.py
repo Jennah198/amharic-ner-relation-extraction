@@ -36,19 +36,69 @@ def word_tokenize(text: str) -> list[tuple[str, int, int]]:
 
 
 
+def split_windows(lengths: list[int], limit: int, overlap: int = 48) -> list[tuple[int, int]]:
+    """Cover words with the given subword ``lengths`` by ``(start, end)`` windows
+    of at most ``limit`` subwords, consecutive windows sharing about ``overlap``."""
+    windows, start, n = [], 0, len(lengths)
+    while start < n:
+        end, used = start, 0
+        while end < n and (end == start or used + lengths[end] <= limit):
+            used += lengths[end]
+            end += 1
+        windows.append((start, end))
+        if end == n:
+            break
+        back, shared = end, 0
+        while back - 1 > start and shared + lengths[back - 1] <= overlap:
+            back -= 1
+            shared += lengths[back]
+        start = back
+    return windows
+
+
 class NERTagger:
     def __init__(self, model_dir: str, device: str | None = None, quantize: bool = False):
         self.tokenizer = AutoTokenizer.from_pretrained(model_dir, add_prefix_space=True)
         self.model = AutoModelForTokenClassification.from_pretrained(model_dir)
         self.model.eval()
-        if quantize:
+        if quantize:  # dynamic INT8 kernels only exist for the CPU
+            device = "cpu"
             self.model = torch.quantization.quantize_dynamic(self.model, {torch.nn.Linear}, dtype=torch.qint8)
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
         self.model.to(self.device)
         self.id2label = self.model.config.id2label
 
+    def tag_tokens_batch(self, sents: list[list[str]], max_length: int = 256,
+                         batch_size: int = 32) -> list[tuple[list[str], list[float]]]:
+        """Label every token. Sentences longer than the model input are tagged in
+        overlapping windows; each word takes the label from the window in which it
+        has the most context, so nothing is silently dropped."""
+        jobs = []  # (sentence, start, end)
+        for i, toks in enumerate(sents):
+            if not toks:
+                continue
+            ids = self.tokenizer(toks, is_split_into_words=True, add_special_tokens=False,
+                                 verbose=False).word_ids()
+            lengths = [0] * len(toks)
+            for w in ids:
+                lengths[w] += 1
+            jobs += [(i, a, b) for a, b in split_windows(lengths, max_length - 2)]
+        out = [(["O"] * len(t), [1.0] * len(t)) for t in sents]
+        margin = [[-1] * len(t) for t in sents]
+        for k in range(0, len(jobs), batch_size):
+            part = jobs[k:k + batch_size]
+            for (i, a, b), (labels, scores) in zip(
+                    part, self._forward([sents[i][a:b] for i, a, b in part], max_length)):
+                n = len(sents[i])
+                for w in range(a, b):
+                    m = min(w - a if a else n, b - 1 - w if b < n else n)
+                    if m > margin[i][w]:
+                        margin[i][w] = m
+                        out[i][0][w], out[i][1][w] = labels[w - a], scores[w - a]
+        return out
+
     @torch.no_grad()
-    def tag_tokens_batch(self, sents: list[list[str]], max_length: int = 256) -> list[tuple[list[str], list[float]]]:
+    def _forward(self, sents: list[list[str]], max_length: int) -> list[tuple[list[str], list[float]]]:
         enc = self.tokenizer(sents, is_split_into_words=True, truncation=True,
                              max_length=max_length, padding=True, return_tensors="pt")
         logits = self.model(**{k: v.to(self.device) for k, v in enc.items()}).logits
