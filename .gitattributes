@@ -1,0 +1,6 @@
+# Same line endings on every computer, so they never cause a conflict
+* text=auto eol=lf
+
+*.png binary
+*.pdf binary
+*.woff2 binary
