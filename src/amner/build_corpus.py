@@ -59,7 +59,7 @@ def build(raw_dir: Path, out_dir: Path, report_dir: Path, code_switch: str, seed
     stats = Counter()
     homophone_hits = Counter()
     per_source = Counter()
-    seen, sentences = set(), []
+    seen, sentences, scraped = set(), [], set()
     for path in sorted(raw_dir.glob("*.jsonl")):
         for line in path.open(encoding="utf-8"):
             doc = json.loads(line)
@@ -83,6 +83,8 @@ def build(raw_dir: Path, out_dir: Path, report_dir: Path, code_switch: str, seed
                         continue
                     seen.add(s)
                     sentences.append(s)
+                    if doc.get("source", "").startswith(("bbc", "telegram")):
+                        scraped.add(s)
                     per_source[doc.get("source", path.stem).split(":")[0]] += 1
 
     random.Random(seed).shuffle(sentences)
@@ -92,7 +94,9 @@ def build(raw_dir: Path, out_dir: Path, report_dir: Path, code_switch: str, seed
     (out_dir / "corpus_train.txt").write_text("\n".join(train) + "\n", encoding="utf-8")
     (out_dir / "corpus_valid.txt").write_text("\n".join(valid) + "\n", encoding="utf-8")
     # a small human-readable sample is committed to the repo for inspection
-    (out_dir / "corpus_sample.txt").write_text("\n".join(train[:200]) + "\n", encoding="utf-8")
+    # (never scraped articles: they are not ours to redistribute)
+    sample = [s for s in train if s not in scraped][:200]
+    (out_dir / "corpus_sample.txt").write_text("\n".join(sample) + "\n", encoding="utf-8")
 
     words = [w for s in sentences for w in s.split()]
     report = {

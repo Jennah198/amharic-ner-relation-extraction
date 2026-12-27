@@ -18,7 +18,6 @@ sdk: gradio
 sdk_version: "{gradio_version}"
 app_file: app.py
 pinned: false
-license: mit
 ---
 
 Morphology-aware Amharic named-entity recognition (PER, ORG, LOC, DATE) and political
@@ -71,6 +70,8 @@ def main():
             ignore=shutil.ignore_patterns("__pycache__", "collect"),
         )
         app = (ROOT / "app" / "gradio_app.py").read_text()
+        # app.py begins with "from __future__", which must stay first in its file,
+        # so the settings go into the generated entry point instead.
         header = (
             "import os\nos.environ.setdefault('AMNER_MODEL_DIR', '%s')\n" % model_id
         )
@@ -84,12 +85,9 @@ def main():
                 tok_src / "backbone_extended", tmp / "tokenizers" / "backbone_extended"
             )
         header += "os.environ.setdefault('AMNER_TOKENIZER_DIR', 'tokenizers')\n"
+        (tmp / "gradio_app.py").write_text(app)
         (tmp / "app.py").write_text(
-            header
-            + app.replace(
-                'demo.launch(server_name=os.environ.get("GRADIO_SERVER_NAME", "127.0.0.1"))',
-                "demo.launch()",
-            )
+            header + "from gradio_app import demo\n\ndemo.launch()\n"
         )
         (tmp / "requirements.txt").write_text(SPACE_REQS)
         (tmp / "README.md").write_text(
