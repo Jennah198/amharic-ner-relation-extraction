@@ -33,6 +33,7 @@ EVENT_DATE        PER|ORG|LOC -> DATE  (statement / event anchored to a date)
 
 from __future__ import annotations
 
+import re
 from dataclasses import asdict, dataclass
 
 from .morphology import DEFAULT_ANALYZER, PREFIXES, SUFFIXES, MorphAnalyzer
@@ -64,7 +65,35 @@ STATEMENT_TRIGGERS = [_N(t) for t in ["ሰጥተዋል", "ሰጡ", "ሰጠ", "�
                                       "ተካሂዷል", "ተደረገ", "ተፈጸመ", "አጸደቀ", "አጽድቋል", "አሳሰቡ", "አሳስበዋል"]]
 LOC_TRIGGERS = [_N(t) for t in ["ውስጥ", "ሚገኘው", "ሚገኝ", "ዋና መሥሪያ ቤቱ"]]
 
+# "… stopped / ended the war": the conflict is not being asserted
+END_WORDS = [_N(t) for t in ["አቆሙ", "አቆመ", "አቁመ", "ማቆም", "አበቃ", "አበቁ", "አብቅ", "ማብቃት", "አስቆመ", "አስቆሙ"]]
+FORMER = _N("ቀድሞ")  # የቀድሞው ፕሬዚዳንት = the former president
+
+# Amharic negates a perfective verb with አል- … -ም (አልተወያዩም) and an imperfective
+# one with አይ-/አት-/አን- … -ም; relative and subordinate forms carry ያል-/ሳይ-/የማይ-.
+_NEG_VERB = re.compile(r"^(?:አል|አላ|አይ|አት|አን).{2,}ም$|^(?:ያል|ሳይ|የማይ|ስላል|እንዳል|ካል)..")
+_NEG_BEFORE = re.compile(r"(?:አል|ያል|ዳል|ላል|ባል|ካል|ሳይ|ማይ|አይ|አት|ሳት|ማት)$")
+# negated-looking words that do not negate the event of their clause
+_NEG_EXEMPT = {_N(t) for t in ["ያልተጠበቀ", "ያልታሰበ", "ሳይሆን", "ሳይቀር", "ያልታወቁ"]}
+
 ACTORS = {"PER", "ORG", "LOC"}
+
+
+def is_negated(tokens: list[str], trigger: str) -> bool:
+    """Is the event named by ``trigger`` negated in this stretch of a clause?
+
+    ``tokens`` are the words from the arguments to the end of the sentence. The
+    verb is clause-final, so the negation sits on the trigger verb itself
+    (አልተወያዩም) or on the verb right after a noun trigger (ውይይት አላደረጉም). Verbs
+    further away belong to another clause (… ውይይት … ዝርዝር ነገር አልገለጹም).
+    """
+    for i, tok in enumerate(tokens):
+        if trigger_in(tok, trigger):
+            head = tok.find(trigger[:-1])
+            if head > 0 and _NEG_BEFORE.search(tok[:head]):
+                return True
+            return any(_NEG_VERB.search(t) and t not in _NEG_EXEMPT for t in tokens[i + 1:i + 3])
+    return False
 
 
 @dataclass
@@ -160,9 +189,12 @@ class RelationExtractor:
         self.an = analyzer or DEFAULT_ANALYZER
         self.max_gap = max_gap
 
-    def extract(self, tokens: list[str], entities: list[dict]) -> list[Relation]:
-        """``entities``: dicts with token_start, token_end (exclusive), label."""
-        sid = _sentence_ids(tokens)
+    def extract(self, tokens: list[str], entities: list[dict], sentence_ids: list[int] | None = None,
+                spaces: list[bool] | None = None) -> list[Relation]:
+        """``entities``: dicts with token_start, token_end (exclusive), label.
+        ``sentence_ids`` gives the sentence of each token (default: split on
+        punctuation); ``spaces`` says which tokens are followed by a space."""
+        sid = sentence_ids if sentence_ids is not None else _sentence_ids(tokens)
         sent_end = {}
         for k, x in enumerate(sid):
             sent_end[x] = k + 1
@@ -171,7 +203,8 @@ class RelationExtractor:
         seen = set()
 
         def lemma(e):
-            return self.an.lemma_span(tokens[e["token_start"]:e["token_end"]])
+            a, b = e["token_start"], e["token_end"]
+            return self.an.lemma_span(tokens[a:b], spaces[a:b] if spaces else None)
 
         def prefix_of(e):
             return self.an.strip_prefix(tokens[e["token_start"]])[0]
@@ -197,7 +230,7 @@ class RelationExtractor:
                 for n in range(4, 0, -1):  # longest title first
                     i = e["token_start"] - gap - n
                     title = _match_title(tokens, i, n)
-                    if title and not any(x["token_start"] < i + n and i < x["token_end"] for x in ents):
+                    if title and sid[i] == sid[e["token_start"]] and not any(x["token_start"] < i + n and i < x["token_end"] for x in ents):
                         found = (title, i)
                         break
                 if found:
@@ -205,6 +238,8 @@ class RelationExtractor:
             if not found:
                 continue
             title, ti = found
+            if any(FORMER in tokens[k] for k in range(max(0, ti - 4), ti) if sid[k] == sid[ti]):
+                continue  # held the office in the past
             add(e, "HOLDS_TITLE", None, title, tail_text=title, tail_label="TITLE")
             polity = next((p for p in reversed(ents)
                            if p["label"] in ("ORG", "LOC") and p["token_end"] <= ti
@@ -240,16 +275,20 @@ class RelationExtractor:
                 if actors and free and not venue:
                     trig = _has_trigger(after_b, AGREE_TRIGGERS)
                     if trig and (comitative or coordinated):
-                        add(a, "AGREEMENT_WITH", b, trig)
+                        if not is_negated(after_b, trig):
+                            add(a, "AGREEMENT_WITH", b, trig)
                         continue
                     trig = _has_trigger(after_b, CONFLICT_TRIGGERS) or (
                         between_pair and _has_trigger(sentence, CONFLICT_TRIGGERS))
                     if trig and (comitative or coordinated or between_pair):
-                        add(a, "CONFLICT_WITH", b, trig)
+                        ended = any(w in t for t in after_b for w in END_WORDS)
+                        if not ended and not is_negated(after_b, trig):
+                            add(a, "CONFLICT_WITH", b, trig)
                         continue
                     trig = _has_trigger(after_b, MEET_TRIGGERS)
                     if trig and comitative and a["label"] in ("PER", "ORG"):
-                        add(a, "MET_WITH", b, trig)
+                        if not is_negated(after_b, trig):
+                            add(a, "MET_WITH", b, trig)
                         continue
 
                 if a["label"] == "ORG" and b["label"] == "LOC":
@@ -276,6 +315,6 @@ class RelationExtractor:
             actor = before[-1] if before else cands[0]
             trig = _has_trigger(tokens[d["token_end"]:sent_end[s]],
                                 STATEMENT_TRIGGERS + MEET_TRIGGERS + AGREE_TRIGGERS)
-            if trig:
+            if trig and not is_negated(tokens[d["token_end"]:sent_end[s]], trig):
                 add(actor, "EVENT_DATE", d, trig)
         return out

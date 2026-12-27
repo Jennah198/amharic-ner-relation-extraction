@@ -45,3 +45,29 @@ def test_coordinated_agreement():
 def test_fused_suffix_trigger():
     assert trigger_in("ጦርነቱ", "ጦርነት")     # ት + u -> ቱ
     assert not trigger_in("ጦማሪ", "ጦርነት")
+
+
+TWO = [("ኢትዮጵያ", "LOC"), ("ኤርትራ", "LOC")]
+
+
+def test_negation_blocks_the_relation():
+    assert not triples("ኢትዮጵያ እና ኤርትራ ስምምነት አልተፈራረሙም ።", TWO)
+    assert not triples("ኢትዮጵያ እና ኤርትራ ስምምነት ላይ አልደረሱም ።", TWO)
+    people = [("ዐቢይ አሕመድ", "PER"), ("ከዊልያም ሩቶ", "PER")]
+    assert not triples("ዐቢይ አሕመድ ከዊልያም ሩቶ ጋር ውይይት አላደረጉም ።", people)
+    assert triples("ዐቢይ አሕመድ ከዊልያም ሩቶ ጋር ውይይት አደረጉ ።", people)
+
+
+def test_ended_conflict_is_not_a_conflict():
+    assert not triples("ኢትዮጵያ እና ኤርትራ ጦርነት አቆሙ ።", TWO)
+    assert ("ኢትዮጵያ", "CONFLICT_WITH", "ኤርትራ") in triples("ኢትዮጵያ እና ኤርትራ ጦርነት ጀመሩ ።", TWO)
+
+
+def test_former_office_holder_is_not_the_leader():
+    assert not triples("የቀድሞው የኬንያ ፕሬዚዳንት ኡሁሩ ኬንያታ ተናገሩ ።", [("የኬንያ", "LOC"), ("ኡሁሩ ኬንያታ", "PER")])
+
+
+def test_negation_in_another_clause_does_not_count():
+    t = triples("ዐቢይ አሕመድ ከዊልያም ሩቶ ጋር ስላደረጉት ውይይት በተመለከተ ዝርዝር ነገር አልገለጹም ።",
+                [("ዐቢይ አሕመድ", "PER"), ("ከዊልያም ሩቶ", "PER")])
+    assert "MET_WITH" in {r for _, r, _ in t}
