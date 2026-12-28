@@ -62,10 +62,11 @@
     <tr><td><b>Language</b></td><td>Amharic (አማርኛ), Ge'ez / Fidel script</td></tr>
     <tr><td><b>Required stack</b></td><td>MasakhaNER · Amharic RoBERTa (AmBERTa-class) · spaCy custom pipeline · BIO tagging</td></tr>
     <tr><td><b>Stages</b></td><td>Collection · Normalization · Tokenization · Adaptation · Evaluation · Deployment</td></tr>
-    <tr><td><b>Main result</b></td><td>NER F1 0.760 on MasakhaNER Amharic test · Relation F1 0.745 end-to-end</td></tr>
+    <tr><td><b>Main result</b></td><td>NER F1 0.760 on MasakhaNER Amharic test (0.752 as served, INT8) · Relation F1 0.745 end-to-end on our own development set</td></tr>
     <tr><td><b>Code</b></td><td>github.com/Jennah198/amharic-ner-relation-extraction</td></tr>
-    <tr><td><b>Date</b></td><td>November 2026</td></tr>
+    <tr><td><b>Date</b></td><td>December 2026 (second edition; first edition November 2026)</td></tr>
   </table>
+  <div class="note" style="margin-top:28pt"><b>What changed since the November edition.</b> The trained models and the reported scores are the same. The code around them was corrected and extended in December 2026: long texts are tagged to the end, negated events no longer produce relations, whole Ethiopic numbers are converted, and some names are protected from clitic stripping (Section 13). A web site, request limits, a Docker image and automated tests were added (Section 12). NER, relation and INT8 scores were measured again on the corrected code and did not change. Some conclusions are now worded more carefully (Sections 9.2 and 9.3).</div>
 </section>
 
 <!-- ============================ TOC ============================ -->
@@ -102,13 +103,14 @@
   <tr><td>Tokenization</td><td>BPE + WordPiece trained; 5 tokenizers compared; backbone vocabulary extended</td><td>fertility 1.34 (Amharic) vs 2.07 (XLM-R)</td></tr>
   <tr><td>Adaptation</td><td>Masked-LM domain adaptation; full fine-tuning, LoRA, morphology-aware augmentation (5 runs)</td><td>perplexity 12.40 → 9.85</td></tr>
   <tr><td>Evaluation</td><td>seqeval F1, strict F1, per-type, bootstrap CIs, normalization ablation, morphological buckets</td><td><b>test F1 0.760</b> [0.721, 0.795]</td></tr>
-  <tr><td>Relations</td><td>9 political relation types extracted with Amharic-aware patterns</td><td>F1 0.973 (gold entities) / 0.745 (end-to-end)</td></tr>
+  <tr><td>Relations</td><td>9 political relation types extracted with Amharic-aware patterns</td><td>F1 0.745 end-to-end, 0.973 with gold entities (development scores, Section 10.3)</td></tr>
   <tr><td>Optimization</td><td>Dynamic INT8 quantization</td><td>2.35× faster, 1.82× smaller, −0.009 F1</td></tr>
-  <tr><td>Deployment</td><td>spaCy custom pipeline + FastAPI backend + Gradio UI with 5 tabs (incl. Normalization and Tokenizer explainability) + TensorBoard + Hugging Face Spaces script</td><td>9–35 ms per request on CPU; rehearsal 8/8 passed</td></tr>
+  <tr><td>Deployment</td><td>spaCy custom pipeline + FastAPI backend with request limits + bilingual web site + Gradio UI with 5 tabs + TensorBoard + Docker image + automated tests + Hugging Face Spaces script</td><td>9.1 ms per sentence on CPU (INT8); 45 tests; rehearsal 8/8 passed</td></tr>
 </table>
 
 <!-- ============================ 1 ============================ -->
 <h1>1. Introduction and objective</h1>
+<div style="line-height:1.42">
 <p>Every day Ethiopian newspapers, broadcasters and Telegram channels publish thousands of Amharic news stories about governments, political parties, regions and the people who lead them. Reading them automatically — finding <i>who</i> did <i>what</i>, <i>where</i> and <i>when</i>, and how political actors relate to each other — is the goal of <b>information extraction</b>. Most tools for this were built for English and work poorly on Amharic, because Amharic is written in its own script and has a very different word structure.</p>
 <p>The assignment asked for an <b>end-to-end practical NLP pipeline</b> for the topic <i>“Morphology-Aware Amharic Named Entity Recognition (NER) &amp; Relation Extraction”</i>: extract Organizations, Locations, Persons and Dates and political relations from Amharic news archives while addressing the language's complex <i>root-and-pattern</i> morphological variation. The required stack was MasakhaNER, EthioNLP/AmBERTa, a spaCy custom pipeline and BIO tagging. The implementation had to cover all of the following stages:</p>
 <ol>
@@ -130,6 +132,7 @@
   <li>The verb <span class="am">ተወያዩ</span> (“they discussed”) comes <b>last</b> (Subject–Object–Verb order), so the relation is only known at the end of the sentence.</li>
 </ul>
 <p>Our system must still output: <span class="pill LOC">LOC</span> ኢትዮጵያ, <span class="pill PER">PER</span> አቢይ አህመድ, <span class="pill LOC">LOC</span> ኬንያ, <span class="pill PER">PER</span> ዊልያም ሩቶ, <span class="pill LOC">LOC</span> ናይሮቢ and the relations <i>(Abiy, LEADER_OF, Ethiopia)</i>, <i>(Ruto, LEADER_OF, Kenya)</i>, <i>(Abiy, MET_WITH, Ruto)</i>. It does — see Section 12.</p>
+</div>
 
 <!-- ============================ 2 ============================ -->
 <h1>2. Background: core concepts and definitions</h1>
@@ -229,6 +232,8 @@
 <div class="def"><b class="term">spaCy</b> — an industrial NLP library built around a processing <b>pipeline</b>: a tokenizer creates a <code>Doc</code>, then <b>components</b> add annotations (entities, attributes) in order. Custom components and custom attributes (<code>token._.stem</code>) can be registered.</div>
 <div class="def"><b class="term">API, REST, FastAPI, Uvicorn</b> — an API lets programs talk to each other; a <b>REST</b> API does so over HTTP with JSON messages. <b>FastAPI</b> is a Python framework for building such APIs; <b>Uvicorn</b> is the web server that runs it.</div>
 <div class="def"><b class="term">Gradio / Hugging Face Spaces</b> — Gradio builds web interfaces for ML models in Python; Spaces hosts such apps for free on the Hugging Face Hub.</div>
+<div class="def"><b class="term">Container / Docker</b> — a container packages a program with everything it needs, so it runs the same way on any machine. <b>Docker</b> builds and runs containers from a recipe called a <b>Dockerfile</b>.</div>
+<div class="def"><b class="term">Continuous integration (CI)</b> — a service that runs the tests automatically whenever someone proposes a change (a <b>pull request</b>), so that mistakes are found before the change is merged.</div>
 <div class="def"><b class="term">Quantization (INT8)</b> — storing weights as 8-bit integers instead of 32-bit floats. <b>Dynamic quantization</b> converts weights ahead of time and quantizes activations on the fly. It reduces size and speeds up CPU inference with a small accuracy cost. <b>Latency</b> is the time for one request; <b>throughput</b> the number of sentences processed per second.</div>
 <div class="def"><b class="term">Web scraping, robots.txt, rate limiting</b> — scraping is downloading web pages automatically and extracting their content (we used <b>BeautifulSoup</b> to parse HTML). <b>robots.txt</b> is a file in which a site states what automated clients may access; <b>rate limiting</b> means waiting between requests so as not to overload a server.</div>
 
@@ -291,7 +296,7 @@
     <path d="M600,160 H562"/><path d="M400,160 H362"/><path d="M200,160 H162"/><path d="M85,195 V233"/>
     <path d="M185,283 H203"/><path d="M365,283 H383"/><path d="M545,283 H563"/>
   </g>
-  <text x="380" y="225" text-anchor="middle" font-size="9.5" fill="#5b6475">served by FastAPI (/analyze) → Gradio web UI · deployable to Hugging Face Spaces</text>
+  <text x="380" y="225" text-anchor="middle" font-size="9.5" fill="#5b6475">served by FastAPI (/analyze) → web site and Gradio UI · Docker image · deployable to Hugging Face Spaces</text>
 </svg>
 <figcaption>Figure 1 — The end-to-end pipeline. Every stage is a separate Python module that can be run on its own.</figcaption>
 </figure>
@@ -302,7 +307,7 @@
   <tr><td>Hardware</td><td>8-core laptop CPU, 15 GB RAM, <b>no GPU</b> (all training ran on CPU)</td></tr>
   <tr><td>Operating system</td><td>Linux (Arch-based)</td></tr>
   <tr><td>Python</td><td>3.12 in a virtual environment created with <code>uv</code> (the system Python 3.14 is too new for some ML wheels)</td></tr>
-  <tr><td>Main libraries</td><td>PyTorch 2.5.1 (CPU), transformers 4.46.3, datasets 3.1.0, tokenizers 0.20, peft 0.13.2, seqeval, spaCy 3.8.2, BeautifulSoup 4, requests, Telethon, FastAPI, Uvicorn, Gradio 6, matplotlib, TensorBoard, pytest</td></tr>
+  <tr><td>Main libraries</td><td>PyTorch 2.5.1 (CPU), transformers 4.46.3, datasets 3.1.0, tokenizers 0.20, peft 0.13.2, seqeval, spaCy 3.8.2, BeautifulSoup 4, requests, Telethon, FastAPI, Uvicorn, Gradio 6, matplotlib, TensorBoard, pytest. The container and CI use newer releases for serving (PyTorch 2.16.0, transformers 5.27.1, spaCy 3.8.21)</td></tr>
   <tr><td>Version control</td><td>git; public GitHub repository with descriptive commits that tell the story of the project (Section 14)</td></tr>
 </table>
 
@@ -321,7 +326,7 @@
 <pre>src/amner/
   collect/bbc_amharic.py, hf_benchmarks.py, telegram_channels.py   Stage 1
   normalize.py, build_corpus.py                                    Stage 2
-  morphology.py, build_lexicon.py, resources/amharic_lexicon.tsv   morphology
+  morphology.py, build_lexicon.py, resources/ (lexicon, protected names)       morphology
   tokenization.py                                                  Stage 3
   data.py, train_mlm.py, train_ner.py                              Stage 4
   evaluate.py, significance.py, select_best.py, summarize.py       Stage 5
@@ -329,9 +334,10 @@
   optimize.py                                                      optimization
   inference.py, spacy_pipeline.py, service.py                      Stage 7
   explain.py, tb_export.py                                         explainability tabs, TensorBoard
-api/main.py (FastAPI) · app/gradio_app.py (UI) · runs/ (TensorBoard)
+api/main.py (FastAPI) · web/ (web site) · app/gradio_app.py (Gradio UI) · runs/ (TensorBoard)
+Dockerfile · requirements-serve.txt · requirements.lock · .github/workflows/tests.yml
 scripts/ (run_pipeline.sh, launch_demo.sh, rehearse_demo.py, deploy_space.py)
-eval/re_gold.jsonl · reports/ (all metrics) · tests/ (16 unit tests) · PROCESS.md · README.md</pre>
+eval/re_gold.jsonl · reports/ (all metrics) · tests/ (45 tests) · PROCESS.md · README.md</pre>
 
 <!-- ============================ 4 ============================ -->
 <h1>4. Stage 1 — Data collection</h1>
@@ -400,7 +406,7 @@ eval/re_gold.jsonl · reports/ (all metrics) · tests/ (16 unit tests) · PROCES
   <tr><td class="am">ዐ (ʿa)</td><td class="am">አ</td><td class="am">ዐ ዑ ዒ ዓ ዔ ዕ ዖ → አ ኡ ኢ ኣ ኤ እ ኦ</td><td class="am">ዐቢይ → አቢይ</td></tr>
   <tr><td class="am">ፀ (ṣ́a)</td><td class="am">ጸ</td><td class="am">ፀ ፁ ፂ ፃ ፄ ፅ ፆ → ጸ ጹ ጺ ጻ ጼ ጽ ጾ</td><td class="am">ፀሐይ → ጸሀይ</td></tr>
 </table>
-<p>Additional rules: (a) the 4th-order forms <span class="am">ሃ ሓ ኃ</span> → <span class="am">ሀ</span> and <span class="am">ኣ ዓ</span> → <span class="am">አ</span>, because they are pronounced like the 1st order (<span class="am">ዓመት → አመት</span> “year”); (b) two-character <b>labial</b> spellings are joined into the single labialized letter (<span class="am">ሉዋ → ሏ</span>, generated automatically for 25 consonant families using Unicode character names); (c) archaic labialized letters are modernized (<span class="am">ቍ → ቁ, ኵ → ኩ, ጕ → ጉ</span>); (d) Ethiopic digits <span class="am">፩–፱</span> → 1–9; (e) the text is put in Unicode NFC form so that identical-looking characters have identical codes.</p>
+<p>Additional rules: (a) the 4th-order forms <span class="am">ሃ ሓ ኃ</span> → <span class="am">ሀ</span> and <span class="am">ኣ ዓ</span> → <span class="am">አ</span>, because they are pronounced like the 1st order (<span class="am">ዓመት → አመት</span> “year”); (b) two-character <b>labial</b> spellings are joined into the single labialized letter (<span class="am">ሉዋ → ሏ</span>, generated automatically for 25 consonant families using Unicode character names); (c) archaic labialized letters are modernized (<span class="am">ቍ → ቁ, ኵ → ኩ, ጕ → ጉ</span>); (d) Ethiopic numbers are converted as a whole (<span class="am">፳፻፲፯</span> → 2017), because they are not positional: <span class="am">፲፪</span> is 10 + 2; (e) the text is put in Unicode NFC form so that identical-looking characters have identical codes.</p>
 <p>The most frequent characters rewritten in the raw corpus were <span class="am">ዓ</span> (50,144 times), <span class="am">ሥ</span> (39,079), <span class="am">ዕ</span> (25,946), <span class="am">ሃ</span> (25,632), <span class="am">ሕ</span> (18,721), <span class="am">ሠ</span> (13,720) and <span class="am">ኃ</span> (12,545).</p>
 
 <h2>5.3 Step 3 — Punctuation normalization</h2>
@@ -415,7 +421,7 @@ eval/re_gold.jsonl · reports/ (all metrics) · tests/ (16 unit tests) · PROCES
 
 <h2>5.5 Step 5 — Sentence splitting, filtering, de-duplication, leakage guard</h2>
 <ol>
-  <li><b>Sentence splitting</b> on <span class="am">። ! ? ፧</span>.</li>
+  <li><b>Sentence splitting</b> on <span class="am">። ! ? ፧</span> and, since December, on line breaks, so that a headline does not run into the next line.</li>
   <li><b>Filtering:</b> keep a sentence only if it has at least 4 tokens and at least 60% of its letters are Ethiopic. Inspection of dropped lines showed short fragments such as <span class="am">ለምን?</span> (“why?”), <span class="am">ሌላስ?</span> (“what else?”), or quotation tails.</li>
   <li><b>Exact de-duplication</b> after normalization (news sites repeat sentences, e.g. bylines).</li>
   <li><b>Leakage guard:</b> any sentence identical to a MasakhaNER validation or test sentence is removed from the unlabelled corpus, so neither the tokenizer nor the MLM adaptation can ever see evaluation text. (No overlaps were found, but the check stays in the pipeline.)</li>
@@ -431,6 +437,8 @@ eval/re_gold.jsonl · reports/ (all metrics) · tests/ (16 unit tests) · PROCES
   <tr><td><b>Kept sentences</b> (train / held-out)</td><td class="n"><b>235,557</b> (230,846 / 4,711)</td></tr>
   <tr><td>Tokens / distinct word types</td><td class="n">4,037,042 / 311,028</td></tr>
 </table>
+
+<p class="small">The corpus, lexicon and models were built in November, before whole-number conversion and line-break splitting were added. They were not rebuilt; the statistics above describe the data that was actually used.</p>
 
 <h2>5.6 Normalizing the labelled data without breaking the labels</h2>
 <p>For MasakhaNER we apply <code>normalize_token</code>, which only replaces characters <i>inside</i> each token and never adds or removes spaces. The number of tokens therefore stays the same and every BIO label stays aligned with its token. The original spelling is kept in a <code>raw_tokens</code> field so that we can later measure the effect of normalization (Section 9.2).</p>
@@ -462,6 +470,7 @@ eval/re_gold.jsonl · reports/ (all metrics) · tests/ (16 unit tests) · PROCES
   <li>Among accepted candidates choose the one with the <b>most frequent stem</b> (ties: more affix material removed). If none is accepted, the word is left intact.</li>
 </ol>
 <div class="note"><b>Why 10% and not 100%?</b> Our first rule required the stem to be at least as frequent as the surface form. That failed in an instructive way: in news, the genitive form <span class="am">የኢትዮጵያ</span> (“of Ethiopia”) is <i>more frequent</i> than bare <span class="am">ኢትዮጵያ</span>, so the prefix was never removed. With the relative threshold of 0.1 the relation-extraction F1 (gold entities) rose from 0.752 to 0.973 (Section 10).</div>
+<p><b>Protected names (added in December).</b> Some names look exactly like a clitic plus a word: <span class="am">የመን</span> (Yemen) is not <span class="am">የ + መን</span>, and <span class="am">አብርሃም</span> (Abraham) does not end in the suffix <span class="am">-ም</span>. Three rules now protect them: an editable list (<code>resources/protected_names.txt</code>); a word that regularly takes prefixes itself (<span class="am">በየመን, ከየመን</span>) is kept whole; and a suffix is only removed if the stem is at least as frequent as the full word. The prefix before a Latin-script name is also separated (<span class="am">የ</span>WHO → <span class="am">የ</span> + WHO).</p>
 <table>
   <caption>Behaviour of the two analysers</caption>
   <tr><th>Word</th><th>Greedy</th><th>Lexicon-constrained</th><th>Correct?</th></tr>
@@ -603,9 +612,9 @@ eval/re_gold.jsonl · reports/ (all metrics) · tests/ (16 unit tests) · PROCES
   <tr><td>base_full_morph</td><td class="n">−0.0235</td><td>[−0.048, +0.000]</td><td class="n">0.03</td><td>worse (borderline)</td></tr>
 </table>
 <ul>
-  <li><b>MLM adaptation</b> clearly improved the language model (perplexity −21%) but did not change overall NER F1. It shifted the balance towards recall (0.774 → 0.790) and, importantly, improved the morphologically hard cases (Section 9.3). Likely reasons for the small effect: the backbone was already pre-trained on Amharic news, and 800 CPU steps is a small adaptation budget.</li>
+  <li><b>MLM adaptation</b> clearly improved the language model (perplexity −21%) but did not change overall NER F1. It shifted the balance towards recall (0.774 → 0.790) and gave slightly higher recall on the morphologically hard cases (Section 9.3), a difference we did not test for significance. Likely reasons for the small effect: the backbone was already pre-trained on Amharic news, and 800 CPU steps is a small adaptation budget.</li>
   <li><b>LoRA</b> reached almost the same <i>validation</i> F1 as full fine-tuning (0.787 vs 0.789) while training 2.8% of the weights and finishing fastest, but generalised worse to the test set. With only 1,750 sentences and a 42 M-parameter model, full fine-tuning is affordable and better; LoRA's advantages (a ≈ 5 MB adapter instead of a 168 MB model, low memory) matter more for larger models or many tasks.</li>
-  <li><b>Normalization at inference</b> improves every model slightly and consistently (e.g. 0.757 → 0.760). The effect is small because MasakhaNER's test set mostly uses standard spelling; on noisier text (Telegram, user input) it matters more.</li>
+  <li><b>Normalization at inference</b> gives each full-precision model a slightly higher score (e.g. 0.757 → 0.760). These differences are very small and were not tested for significance, and the INT8 version does not show them (0.756 without, 0.752 with normalization). One reason is that MasakhaNER's test set mostly uses standard spelling; we expect a larger effect on noisier text (Telegram, user input), but have not measured it.</li>
 </ul>
 
 <h2>9.3 Morphological error analysis</h2>
@@ -630,7 +639,7 @@ eval/re_gold.jsonl · reports/ (all metrics) · tests/ (16 unit tests) · PROCES
 <ol>
   <li><b>The morphological gap is real.</b> The baseline finds 89% of entities whose exact form was seen in training, but only 71% of <i>new inflections of known names</i> — no better than completely unseen names (73%). The model does not automatically transfer <span class="am">ኢትዮጵያ</span> to <span class="am">ለኢትዮጵያ</span>.</li>
   <li><b>Prefixed entities are the main failure group.</b> Most of the baseline's missed entities carry a proclitic, especially the genitive <span class="am">የ-</span>, which turns a name into a modifier: <span class="am">የህወሀት</span> (of TPLF), <span class="am">በንጃሜና</span> (in N'Djamena), <span class="am">የአፕል</span> (of Apple), <span class="am">የፌስቡክ</span> (of Facebook), <span class="am">የኢሬቻ በአል</span> (the Irreecha festival, a DATE).</li>
-  <li><b>MLM adaptation closes most of the prefix gap:</b> recall on prefixed entities 0.767 → 0.795 (now equal to bare entities) and on new inflections 0.714 → 0.771.</li>
+  <li><b>MLM adaptation may narrow the prefix gap:</b> recall on prefixed entities rose from 0.767 to 0.795 (6 more of 210) and on new inflections from 0.714 to 0.771 (2 more of 35). These are small counts from one training run and were not tested for significance.</li>
   <li><b>Augmentation works as designed but costs precision.</b> On the original backbone it raises recall on new inflections (0.714 → 0.771), raises PER F1 (0.829 → 0.857) and cuts missed entities from 48 to 36, but spurious predictions rise from 60 to 84 (precision 0.746 → 0.701). Inspecting the “spurious” list showed that <b>many are real entities left unlabelled in the gold data</b>: <span class="am">ትዊተር</span> (Twitter), <span class="am">ዋትስአፕ</span> (WhatsApp), <span class="am">ስካይፕ</span> (Skype), <span class="am">ከፌደራል ማረሚያ ቤቶች ኮሚሽን</span> (Federal Prisons Commission). Part of the measured precision loss is therefore annotation inconsistency. Augmentation also created some unnatural forms (e.g. <span class="am">ወደ-</span> “towards” before a person name), which a next version should restrict by entity type.</li>
   <li>The “new inflection” bucket contains only 35 entities, so differences there are indicative, not conclusive.</li>
 </ol>
@@ -672,6 +681,7 @@ eval/re_gold.jsonl · reports/ (all metrics) · tests/ (16 unit tests) · PROCES
   <li><b>Agreement needs a verb.</b> The noun <span class="am">ስምምነት</span> (“agreement”) alone is not enough: in <span class="am">የሰላም ስምምነቱን አፈጻጸም በተመለከተ ተወያዩ</span> (“discussed the implementation of the peace agreement”) the event is a meeting.</li>
   <li><b>Fused-suffix trigger matching.</b> Because suffixes fuse with the final syllable (<span class="am">ጦርነት + -u = ጦርነቱ</span>), a trigger also matches if all its characters but the last match and the last character belongs to the <b>same consonant family</b> (same Unicode block of 8: <span class="am">ት</span> U+1275 and <span class="am">ቱ</span> U+1271 are both family 14). This is a direct use of root-and-pattern structure.</li>
   <li><b>LOCATED_IN</b> via the triggers <span class="am">ውስጥ, የሚገኘው/በሚገኘው</span>, or the pattern <span class="am">የ&lt;LOC&gt;</span> directly followed by an ORG. <b>EVENT_DATE</b>: each DATE is linked to the nearest preceding PER/ORG in the sentence if a statement/event verb follows (<span class="am">አስታወቀ, ገለጸ, ሰጥተዋል, ተካሄደ, አጽድቋል …</span>).</li>
+  <li><b>Events that did not happen (added in December).</b> Amharic marks negation inside the verb (<span class="am">አልተወያዩም</span> “they did not discuss”). A negated trigger no longer produces a relation, a conflict that is reported as ended (<span class="am">ጦርነቱ አበቃ</span>) is not reported as ongoing, and a former office holder (<span class="am">የቀድሞው ፕሬዚዳንት</span>) is not reported as the current leader.</li>
 </ol>
 
 <h2>10.3 Evaluation</h2>
@@ -688,7 +698,7 @@ eval/re_gold.jsonl · reports/ (all metrics) · tests/ (16 unit tests) · PROCES
   <li>With gold entities, the remaining errors are a title separated from its polity by an extra phrase (<span class="am">የአሜሪካ የውጭ ጉዳይ ሚኒስትር</span> → MEMBER_OF missed) and <span class="am">የተባበሩት</span> (in “United Nations”), whose prefix is not stripped because <span class="am">ተባበሩት</span> almost never occurs alone.</li>
   <li>End-to-end, recall drops because NER mistakes remove relations: e.g. the NER model split <span class="am">ቴድሮስ አድሀኖም ገብረኢየሱስ</span> into two persons, and predicted <span class="am">ብልጽግና</span> without <span class="am">ፓርቲ</span>. Precision stays above 0.8.</li>
 </ul>
-<div class="note"><b>Honest caveat.</b> The rules were refined while looking at this set, so it acts as a <i>development</i> set and the gold-entity score is optimistic. The end-to-end score is more realistic. A separate held-out set annotated by native speakers would be needed for an unbiased estimate.</div>
+<div class="note"><b>Honest caveat.</b> The rules were refined while looking at this set, so it acts as a <i>development</i> set and the gold-entity score is optimistic. The end-to-end score is more realistic. The sentences were also written by us together with the rules, and none of them is negated; negation is covered only by unit tests. A separate held-out set annotated by native speakers would be needed for an unbiased estimate.</div>
 
 <!-- ============================ 11 ============================ -->
 <h1>11. Inference optimization</h1>
@@ -707,9 +717,9 @@ eval/re_gold.jsonl · reports/ (all metrics) · tests/ (16 unit tests) · PROCES
 <p>Code: <code>src/amner/spacy_pipeline.py</code>. The pipeline is built on <code>spacy.blank("am")</code> (spaCy's Amharic language data) and replaces/extends it as follows:</p>
 <table>
   <tr><th>Component</th><th>What it does</th><th>Output</th></tr>
-  <tr><td><code>AmharicTokenizer</code></td><td>Runs the full normalizer, then splits words and Ethiopic punctuation. A spaCy Doc's text cannot be changed later, so normalization must happen in the tokenizer.</td><td><code>doc.text</code> = normalized text; <code>doc.user_data["raw"]</code> = original</td></tr>
+  <tr><td><code>AmharicTokenizer</code></td><td>Runs the full normalizer, then splits words and Ethiopic punctuation. A spaCy Doc's text cannot be changed later, so normalization must happen in the tokenizer.</td><td><code>doc.text</code> = normalized text; <code>doc.user_data["raw"]</code> = original, with the position of every character in it</td></tr>
   <tr><td><code>amharic_morphology</code></td><td>Lexicon clitic analysis of every token</td><td><code>token._.prefix</code>, <code>._.stem</code>, <code>._.suffix</code></td></tr>
-  <tr><td><code>amharic_ner</code></td><td>Runs the transformer (optionally INT8), decodes BIO labels into spans</td><td><code>doc.ents</code>, <code>span._.lemma_am</code>, <code>span._.score</code></td></tr>
+  <tr><td><code>amharic_ner</code></td><td>Runs the transformer (optionally INT8), decodes BIO labels into spans. Text is tagged sentence by sentence; a sentence longer than the model input (256 subwords) is covered by overlapping windows, so nothing is cut off</td><td><code>doc.ents</code>, <code>span._.lemma_am</code>, <code>span._.score</code></td></tr>
   <tr><td><code>amharic_relations</code></td><td>Applies the relation rules to the entities</td><td><code>doc._.relations</code></td></tr>
 </table>
 <pre>from amner.spacy_pipeline import build_pipeline
@@ -723,13 +733,14 @@ doc._.relations                                         # [{'head':'ኢትዮጵ
 <p>Code: <code>api/main.py</code>. Start with <code>uvicorn api.main:app --port 8000</code>; interactive documentation is generated automatically at <code>/docs</code>. The model is loaded once at start-up (INT8).</p>
 <table>
   <tr><th>Endpoint</th><th>Method</th><th>Input</th><th>Output</th></tr>
-  <tr><td><code>/health</code></td><td>GET</td><td>–</td><td>status and loaded model</td></tr>
-  <tr><td><code>/analyze</code></td><td>POST</td><td><code>{"text": "…"}</code> (1–5,000 characters)</td><td>normalized text, entities, relations, per-token morphology, latency</td></tr>
-  <tr><td><code>/analyze/batch</code></td><td>POST</td><td><code>{"texts": [...]}</code> (up to 64)</td><td>list of the above</td></tr>
+  <tr><td><code>/health</code></td><td>GET</td><td>–</td><td>status, loaded model and text limit</td></tr>
+  <tr><td><code>/analyze</code></td><td>POST</td><td><code>{"text": "…"}</code> (1–10,000 characters)</td><td>normalized text, entities with their position in the original text, relations, per-token morphology, latency</td></tr>
+  <tr><td><code>/analyze/batch</code></td><td>POST</td><td><code>{"texts": [...]}</code> (up to 64 texts, 50,000 characters together)</td><td>list of the above</td></tr>
   <tr><td><code>/normalize</code></td><td>POST</td><td><code>{"text": "…"}</code></td><td>raw vs normalized text, every re-spelled character, removed noise, Latin words</td></tr>
   <tr><td><code>/tokenize</code></td><td>POST</td><td><code>{"text": "…"}</code></td><td>subword splits from five tokenizers + clitic segmentation of each word</td></tr>
 </table>
-<p>A real response (abbreviated) for two sentences:</p>
+<p><b>Protection against misuse and mistakes.</b> Each client address may send 120 requests per minute (<code>AMNER_RATE_LIMIT</code>), at most two analyses run at the same time, oversized requests are refused while they arrive, and internal errors are written to the server log instead of being shown to the user. The rate limit is kept in memory, so a public deployment with several processes should limit requests at the proxy instead.</p>
+<p>A response (abbreviated, recorded in November) for two sentences:</p>
 <pre>normalized: የአፍሪካ ህብረት ኮሚሽን ሊቀመንበር ሙሳ ፋኪ መሀማት ጥቅምት 12 ቀን በአዲስ አበባ መግለጫ ሰጥተዋል ። ኢትዮጵያ እና ሱዳን … ተፈራረሙ ።
 latency ms: 16.3
 ENT  የአፍሪካ ህብረት ኮሚሽን  ORG   → lemma አፍሪካ ህብረት ኮሚሽን   (0.99)
@@ -742,40 +753,58 @@ REL  ሙሳ ፋኪ መሀማት  LEADER_OF       አፍሪካ ህብረት ኮ�
 REL  ሙሳ ፋኪ መሀማት  EVENT_DATE      ጥቅምት 12 ቀን
 REL  ኢትዮጵያ        AGREEMENT_WITH  ሱዳን</pre>
 
-<h2>12.3 Gradio web interface</h2>
-<p>Code: <code>app/gradio_app.py</code>. Start with <code>AMNER_API_URL=http://127.0.0.1:8000 python app/gradio_app.py</code> and open <code>http://127.0.0.1:7860</code>. When <code>AMNER_API_URL</code> is set, the UI is a thin client of the FastAPI backend (UI → API → spaCy → model); otherwise it runs the pipeline in-process (the mode used on Hugging Face Spaces). The interface shows the input text with colour-highlighted entities, the normalized text and latency, and three result tabs: <b>Entities</b> (surface form, type, clitic-free lemma, confidence), <b>Relations</b> (head, relation, tail, trigger) and <b>Morphology</b> (prefix, stem, suffix and BIO tag of every token). Five example sentences can be loaded with one click. Two further tabs show what happens <i>inside</i> the pipeline (Section 12.4).</p>
-<figure><img src="../ui_demo.png" style="max-height:150mm"><figcaption>Figure 3 — The running Gradio interface connected to the FastAPI backend (screenshot taken from the live system).</figcaption></figure>
+<h2>12.3 Web site</h2>
+<p>Code: <code>web/</code> (plain HTML, CSS and JavaScript, no build step). The FastAPI backend serves it at <code>http://127.0.0.1:8000</code>. It is meant for readers of news rather than for developers, in <b>Amharic or English</b>:</p>
+<ul>
+  <li>Names and dates are marked in the text <b>exactly as the user typed it</b>, not in the normalized spelling. A dashed outline shows that the model was unsure (score below 0.8).</li>
+  <li>Relations are listed under the sentence they were read from, so that each one can be checked.</li>
+  <li>Selecting a name shows its base form and score and lets the user correct its type or remove it. Corrections stay in the page and are included in the export.</li>
+  <li>Results can be copied or saved as CSV or JSON, and a <code>.txt</code> file can be opened.</li>
+  <li>“How it works” shows normalization, clitic analysis and the five tokenizers for any short text.</li>
+</ul>
+<p>We tested the site in a real browser with the trained model: input errors, file opening, both exports, copying, corrections, filters, both languages, a 360-pixel phone width and a text of 9,990 characters. All checks passed. The Amharic interface text still needs to be checked by a native speaker.</p>
+<figure><img src="../site.png" style="max-height:150mm"><figcaption>Figure 3 — The web site: marked text, relations and names.</figcaption></figure>
 
-<h2>12.4 Explainability tabs: Normalization and Tokenizer</h2>
+<h2>12.4 Gradio web interface</h2>
+<p>Code: <code>app/gradio_app.py</code>. Start with <code>AMNER_API_URL=http://127.0.0.1:8000 python app/gradio_app.py</code> and open <code>http://127.0.0.1:7860</code>. When <code>AMNER_API_URL</code> is set, the UI is a thin client of the FastAPI backend (UI → API → spaCy → model); otherwise it runs the pipeline in-process (the mode used on Hugging Face Spaces). The interface shows the input text with colour-highlighted entities, the normalized text and latency, and three result tabs: <b>Entities</b> (surface form, type, clitic-free lemma, confidence), <b>Relations</b> (head, relation, tail, trigger) and <b>Morphology</b> (prefix, stem, suffix and BIO tag of every token). Five example sentences can be loaded with one click. Two further tabs show what happens <i>inside</i> the pipeline (Section 12.5).</p>
+<figure><img src="../ui_demo.png" style="max-height:150mm"><figcaption>Figure 4 — The running Gradio interface connected to the FastAPI backend (screenshot taken from the live system).</figcaption></figure>
+
+<h2>12.5 Explainability tabs: Normalization and Tokenizer</h2>
 <p>Code: <code>src/amner/explain.py</code>, exposed as <code>POST /normalize</code> and <code>POST /tokenize</code> and as two tabs in the UI. They were added so that the two pre-processing stages, which are normally invisible, can be demonstrated live.</p>
 <p><b>Normalization tab.</b> The raw input is shown with every character that the normalizer re-spells highlighted together with its rule (<span class="am">ሕ→ህ, ዐ→አ, ዓ→አ, ፀ→ጸ</span>, the old word separator <span class="am">፡</span>), and with removed noise (URLs, @mentions, emojis) marked “removed”. Next to it are the cleaned text, a table counting each change, and a summary (characters re-spelled, noise removed, Latin-script words kept, raw words vs normalized tokens).</p>
-<figure><img src="../ui_normalization.png" style="max-height:120mm"><figcaption>Figure 4 — Normalization tab: changed characters and removed noise are highlighted in the raw input.</figcaption></figure>
-<p><b>Tokenizer tab.</b> For any word or phrase it shows the subword pieces produced by the five tokenizers of Section 7 (backbone, backbone + 57 added words, custom BPE, custom WordPiece and XLM-R), the number of pieces and pieces per word, next to the clitic segmentation from the morphology module. The example in Figure 5 summarizes the tokenization findings in one screen: every frequency-based tokenizer keeps <span class="am">ለኢትዮጵያ</span> as one unit (so the clitic <span class="am">ለ-</span> is never separated), XLM-R splits <span class="am">ከኬንያው</span> into four meaningless pieces, while the analyser returns <span class="am">ለ + ኢትዮጵያ + ንም</span> and <span class="am">ከ + ኬንያ + ው</span>. The fused form <span class="am">ጦርነቱ</span> is left whole by everyone — the limitation discussed in Section 15.</p>
-<figure><img src="../ui_tokenizer.png" style="max-height:120mm"><figcaption>Figure 5 — Tokenizer tab: subword splits of five tokenizers next to the clitic analysis.</figcaption></figure>
+<figure><img src="../ui_normalization.png" style="max-height:120mm"><figcaption>Figure 5 — Normalization tab: changed characters and removed noise are highlighted in the raw input.</figcaption></figure>
+<p><b>Tokenizer tab.</b> For any word or phrase it shows the subword pieces produced by the five tokenizers of Section 7 (backbone, backbone + 57 added words, custom BPE, custom WordPiece and XLM-R), the number of pieces and pieces per word, next to the clitic segmentation from the morphology module. The example in Figure 6 summarizes the tokenization findings in one screen: every frequency-based tokenizer keeps <span class="am">ለኢትዮጵያ</span> as one unit (so the clitic <span class="am">ለ-</span> is never separated), XLM-R splits <span class="am">ከኬንያው</span> into four meaningless pieces, while the analyser returns <span class="am">ለ + ኢትዮጵያ + ንም</span> and <span class="am">ከ + ኬንያ + ው</span>. The fused form <span class="am">ጦርነቱ</span> is left whole by everyone — the limitation discussed in Section 15.</p>
+<figure><img src="../ui_tokenizer.png" style="max-height:120mm"><figcaption>Figure 6 — Tokenizer tab: subword splits of five tokenizers next to the clitic analysis.</figcaption></figure>
 
-<h2>12.5 Training curves in TensorBoard</h2>
+<h2>12.6 Training curves in TensorBoard</h2>
 <div class="def"><b class="term">TensorBoard</b> — a web dashboard (from the TensorFlow project, usable with PyTorch) that plots training metrics such as loss, learning rate and validation F1 against the training step, so training runs can be monitored and compared.</div>
 <p>Both training scripts now pass <code>report_to=["tensorboard"]</code> to the Trainer (whenever the <code>tensorboard</code> package is installed) and write to <code>runs/&lt;run name&gt;</code>. The five NER runs and the MLM run had already been trained before this was enabled, so instead of retraining we wrote <code>python -m amner.tb_export</code>: it parses the metric dictionaries that the Trainer printed to the training logs (<code>{'loss': …, 'learning_rate': …, 'epoch': …}</code> and the per-epoch <code>eval_precision/recall/f1</code>), converts epochs to global steps and writes standard TensorBoard event files. The files (72 KB in total) are committed, so <code>tensorboard --logdir runs</code> shows the curves on any machine. For example, the validation F1 of <code>dapt_full</code> per epoch is 0.654, 0.732, 0.729, <b>0.789</b>, 0.758, 0.783, 0.769 — early stopping restored epoch 4.</p>
-<figure><img src="../tensorboard.png" style="max-height:120mm"><figcaption>Figure 6 — TensorBoard: validation F1, loss, precision and recall of all runs.</figcaption></figure>
+<figure><img src="../tensorboard.png" style="max-height:120mm"><figcaption>Figure 7 — TensorBoard: validation F1, loss, precision and recall of all runs.</figcaption></figure>
 
-<h2>12.6 Launching and rehearsing the demo</h2>
-<p><code>bash scripts/launch_demo.sh --tb</code> starts the FastAPI backend, waits until <code>/health</code> answers, starts the Gradio UI connected to it, optionally TensorBoard, opens the browser and stops everything on Ctrl+C. <code>python scripts/rehearse_demo.py</code> then checks the running system the way a presentation would use it:</p>
+<h2>12.7 Launching and rehearsing the demo</h2>
+<p><code>bash scripts/launch_demo.sh --tb</code> starts the FastAPI backend with the web site, waits until <code>/health</code> answers, starts the Gradio UI connected to it, optionally TensorBoard, opens the browser and stops everything on Ctrl+C. <code>python scripts/rehearse_demo.py</code> then checks the running system the way a presentation would use it (measured on 28 December 2026):</p>
 <table>
   <tr><th>Check</th><th>Result</th><th class="n">Time</th></tr>
-  <tr><td>API /health</td><td>PASS — model artifacts/ner/best loaded</td><td class="n">4 ms</td></tr>
-  <tr><td>API /analyze (NER + relations)</td><td>PASS — 5 entities, 5 relations, MET_WITH(Abiy, Ruto) found</td><td class="n">396 ms</td></tr>
-  <tr><td>API /normalize</td><td>PASS — <span class="am">ዐቢይ አሕመድ ሥራ ፀሐይ → አቢይ አህመድ ስራ ጸሀይ</span></td><td class="n">4 ms</td></tr>
-  <tr><td>API /tokenize</td><td>PASS — 5 tokenizers; <span class="am">ለ + ኢትዮጵያ + ንም</span></td><td class="n">1,137 ms (first call loads tokenizers)</td></tr>
-  <tr><td>UI connect / Entities &amp; Relations / Normalization / Tokenizer tabs</td><td>PASS ×4</td><td class="n">56–380 ms</td></tr>
+  <tr><td>API /health</td><td>PASS — model loaded</td><td class="n">4 ms</td></tr>
+  <tr><td>API /analyze (NER + relations)</td><td>PASS — 5 entities, 5 relations, MET_WITH(Abiy, Ruto) found</td><td class="n">476 ms (first call)</td></tr>
+  <tr><td>API /normalize</td><td>PASS — <span class="am">ዐቢይ አሕመድ ሥራ ፀሐይ → አቢይ አህመድ ስራ ጸሀይ</span></td><td class="n">3 ms</td></tr>
+  <tr><td>API /tokenize</td><td>PASS — 5 tokenizers; <span class="am">ለ + ኢትዮጵያ + ንም</span></td><td class="n">1,289 ms (first call loads tokenizers)</td></tr>
+  <tr><td>UI connect / Entities &amp; Relations / Normalization / Tokenizer tabs</td><td>PASS ×4</td><td class="n">52–471 ms</td></tr>
   <tr><td colspan="2"><b>Total</b></td><td class="n"><b>8 / 8 passed</b></td></tr>
 </table>
 
-<h2>12.7 Hugging Face Spaces</h2>
-<p><code>scripts/deploy_space.py</code> (after <code>huggingface-cli login</code> with a write token) uploads the selected model to a Hub model repository and creates a Gradio Space containing <code>app.py</code>, the <code>amner</code> package, the custom tokenizer files (for the Tokenizer tab) and a minimal <code>requirements.txt</code>; at start-up the Space downloads the model from the Hub. The group chose to perform this deployment later (it requires a Hugging Face write token); everything needed is ready, and the local launch has been rehearsed (Section 12.6).</p>
+<h2>12.8 Hugging Face Spaces</h2>
+<p><code>scripts/deploy_space.py</code> (after <code>huggingface-cli login</code> with a write token) uploads the selected model to a Hub model repository and creates a Gradio Space containing <code>app.py</code>, the <code>amner</code> package, the custom tokenizer files (for the Tokenizer tab) and a minimal <code>requirements.txt</code>; at start-up the Space downloads the model from the Hub. The group chose to perform this deployment later (it requires a Hugging Face write token); the model and script are ready, but a real deployment has not been tried yet. A licence for the project must also be chosen first: MasakhaNER's licence is listed as “unknown” on the Hub, and this should be settled before the trained weights are published.</p>
+
+<h2>12.9 Docker image and automated tests</h2>
+<pre>docker build -t amner .
+docker run --rm -p 8000:8000 amner       # web site and API at http://127.0.0.1:8000</pre>
+<p>The image contains only what serving needs (code, web site, tokenizers and the selected model) and runs as an unprivileged user. It is 2.3 GB, mostly PyTorch. The trained model must be on disk when the image is built, because model files are not stored in git. We built the image, started it and confirmed that the site loads and that the example sentence gives the expected five entities and five relations.</p>
+<p>The project has <b>45 tests</b>. GitHub runs them on every pull request; tests that need the trained model are skipped there and must be run locally. The <code>main</code> branch is protected: changes go through a pull request, and it can only be merged after the tests pass. The container and CI use newer library releases than training did. On those releases all 45 tests pass locally, and the model gives the same 72 entities and 49 relations on the 25 relation sentences.</p>
 
 <!-- ============================ 13 ============================ -->
 <h1>13. Problems encountered and how they were solved</h1>
-<table class="long">
+<table class="long" style="font-size:8.6pt;line-height:1.38">
   <tr><th style="width:28%">Problem</th><th>Cause and solution</th></tr>
   <tr><td>EthioNLP/AmBERTa not downloadable</td><td>The checkpoint is not public (HTTP 401). Used the public Amharic RoBERTa <code>rasyosef/roberta-medium-amharic</code>; all scripts accept any model name.</td></tr>
   <tr><td>MasakhaNER would not load</td><td>Its repository uses a legacy loading script that modern <code>datasets</code> refuses to run. Read the Hub's auto-converted Parquet files instead.</td></tr>
@@ -788,6 +817,12 @@ REL  ኢትዮጵያ        AGREEMENT_WITH  ሱዳን</pre>
   <tr><td>Trigger <span class="am">ጦርነት</span> not found in <span class="am">ጦርነቱ</span></td><td>Suffix fusion changes the last syllable. Implemented consonant-family matching using the Unicode Fidel layout.</td></tr>
   <tr><td>Spurious meetings with venues and polities</td><td>Added the <span class="am">በ-</span> venue rule, the modifier rule and polity bookkeeping.</td></tr>
   <tr><td>spaCy factory error</td><td><code>from __future__ import annotations</code> breaks spaCy's runtime config validation; removed it from that module.</td></tr>
+  <tr><td>Long texts were cut off</td><td>The model reads at most 256 subwords, and the rest was dropped silently. Text is now tagged sentence by sentence, with overlapping windows for very long sentences.</td></tr>
+  <tr><td>Negated sentences produced relations</td><td><span class="am">አልተወያዩም</span> contains the trigger for “discussed”. Negated verbs, ended conflicts and former office holders are now recognised and skipped.</td></tr>
+  <tr><td><span class="am">የመን</span> became <span class="am">መን</span></td><td>The name looks like the prefix <span class="am">የ-</span> plus a word. Added protected names and a check for words that take prefixes themselves (Section 6.4).</td></tr>
+  <tr><td><span class="am">፳፻፲፯</span> was converted digit by digit</td><td>Ethiopic numbers are not positional. The whole number is now converted at once.</td></tr>
+  <tr><td>Results could not be shown in the user's own spelling</td><td>Normalization changes the text and its length. The normalizer now records which original characters each output character came from.</td></tr>
+  <tr><td>The generated Space could not start</td><td>Settings were written above a <code>from __future__</code> import, which must come first. They now go into a separate start file.</td></tr>
   <tr><td>JSON could not serialize numpy numbers</td><td>Cast metric values to Python floats before writing reports.</td></tr>
   <tr><td><code>.gitignore</code> hid <code>reports/runs</code></td><td>The pattern <code>runs/</code> matched any folder named runs; anchored it to the repository root (<code>/runs/</code>).</td></tr>
 </table>
@@ -797,10 +832,10 @@ REL  ኢትዮጵያ        AGREEMENT_WITH  ሱዳን</pre>
 <h2>14.1 How to reproduce</h2>
 <pre>uv venv --python 3.12 .venv && source .venv/bin/activate
 uv pip install --extra-index-url https://download.pytorch.org/whl/cpu torch==2.5.1+cpu
-uv pip install -r requirements.txt && uv pip install -e .
-pytest -q                          # 16 unit tests (normalization, morphology, relations)
+uv pip install -r requirements.txt -c requirements.lock && uv pip install -e .
+pytest -q                          # 45 tests
 bash scripts/run_pipeline.sh       # every stage in order, ~2–3 h on an 8-core CPU</pre>
-<p>Individual stages: <code>python -m amner.collect.hf_benchmarks</code> · <code>amner.collect.bbc_amharic</code> · <code>amner.build_corpus</code> · <code>amner.build_lexicon</code> · <code>amner.tokenization</code> · <code>amner.train_mlm</code> · <code>amner.train_ner</code> · <code>amner.evaluate</code> · <code>amner.select_best</code> · <code>amner.significance</code> · <code>amner.evaluate_re</code> · <code>amner.optimize</code> · <code>amner.summarize</code>. All random seeds are fixed. Large data and model files are not stored in git; they are regenerated by the pipeline.</p>
+<p>Individual stages: <code>python -m amner.collect.hf_benchmarks</code> · <code>amner.collect.bbc_amharic</code> · <code>amner.build_corpus</code> · <code>amner.build_lexicon</code> · <code>amner.tokenization</code> · <code>amner.train_mlm</code> · <code>amner.train_ner</code> · <code>amner.evaluate</code> · <code>amner.select_best</code> · <code>amner.significance</code> · <code>amner.evaluate_re</code> · <code>amner.optimize</code> · <code>amner.summarize</code>. All random seeds are fixed. Large data and model files are not stored in git; they are regenerated by the pipeline. <code>requirements.lock</code> records the exact version of every installed package.</p>
 <h2>14.2 Commit history (the story of the project)</h2>
 <table class="long">
   <tr><th>#</th><th>Commit message</th></tr>
@@ -821,6 +856,26 @@ bash scripts/run_pipeline.sh       # every stage in order, ~2–3 h on an 8-core
   <tr><td>15</td><td>Log training to TensorBoard and rebuild past runs' curves from their logs</td></tr>
   <tr><td>16</td><td>Add a one-command demo launcher and an end-to-end rehearsal check</td></tr>
   <tr><td>17</td><td>Add a step-by-step PDF report with definitions of every concept</td></tr>
+  <tr><td>18</td><td>Improve Gradio application interface and workflow</td></tr>
+  <tr><td>19</td><td>Enhance Hugging Face Space deployment script</td></tr>
+  <tr><td>20</td><td>Improve Amharic lexicon construction</td></tr>
+  <tr><td>21</td><td>Improve data loading and preprocessing</td></tr>
+  <tr><td>22</td><td>Enhance named entity recognition evaluation</td></tr>
+  <tr><td>23</td><td>Improve relation extraction evaluation</td></tr>
+  <tr><td>24</td><td>Improve Amharic text normalization</td></tr>
+  <tr><td>25</td><td>Refine model optimization workflow</td></tr>
+  <tr><td>26</td><td>Improve best model selection logic</td></tr>
+  <tr><td>27</td><td>Enhance inference service functionality</td></tr>
+  <tr><td>28</td><td>Improve project process documentation</td></tr>
+  <tr><td>29</td><td>Add contribution and conflict handling rules</td></tr>
+  <tr><td>30</td><td>Convert whole Ethiopic numbers and keep offsets to the raw text</td></tr>
+  <tr><td>31</td><td>Stop clitic stripping from damaging names such as Yemen and Abraham</td></tr>
+  <tr><td>32</td><td>Skip negated events, ended conflicts and former office holders</td></tr>
+  <tr><td>33</td><td>Tag long texts to the end, sentence by sentence</td></tr>
+  <tr><td>34</td><td>Fix the Space entry point, Gradio errors and the reproduction script</td></tr>
+  <tr><td>35</td><td>Add a bilingual web site for the analyzer</td></tr>
+  <tr><td>36</td><td>Serve the site from the API and limit text size, rate and error detail</td></tr>
+  <tr><td>37</td><td>Add Docker, CI and a lockfile, and state results with their limits</td></tr>
 </table>
 
 <!-- ============================ 15 ============================ -->
@@ -828,16 +883,20 @@ bash scripts/run_pipeline.sh       # every stage in order, ~2–3 h on an 8-core
 <ul>
   <li><b>Small labelled dataset</b> (1,750 training sentences). ORG remains weak. More annotated data, or MasakhaNER 2.0 combined with weak labels from gazetteers, would help most.</li>
   <li><b>String-level clitic analysis.</b> Fused forms (<span class="am">ቤት + -u → ቤቱ</span>, <span class="am">ፕሬዚዳንቱ</span>) and colloquial vowel fusion (<span class="am">በ + አዲስ → ባዲስ</span>) are not analysed. A full morphological analyser (e.g. HornMorpho) could be plugged into <code>MorphAnalyzer</code>.</li>
-  <li><b>Rule-based relations</b>, evaluated on a small development set. Next: annotate a held-out set with native speakers and train a neural relation classifier.</li>
+  <li><b>Rule-based relations</b>, evaluated on a small development set that we wrote ourselves, so the scores are optimistic. Next: annotate a held-out set with native speakers and train a neural relation classifier.</li>
   <li><b>Augmentation</b> should choose clitics by entity type (e.g. no <span class="am">ወደ-</span> for persons) and could be combined with gold-label cleaning.</li>
   <li><b>Compute.</b> MLM adaptation saw only ~26k sentences; a longer run on a GPU, larger backbones and several random seeds per configuration would give stronger and more reliable comparisons.</li>
+  <li><b>One training seed per configuration.</b> Small differences between runs may be chance. Domain adaptation gave no significant gain in overall F1.</li>
+  <li><b>Line breaks end a sentence.</b> Text copied with a line break inside sentences should be unwrapped first.</li>
+  <li><b>Scores are not probabilities.</b> The displayed model score is a raw softmax value and was not calibrated.</li>
+  <li><b>Open tasks for the group:</b> choose a licence, have a native speaker check the interface text and the relation sentences, and deploy the Hugging Face Space.</li>
   <li><b>Telegram data</b> was not collected (credentials); adding it would test robustness on noisier text, where normalization matters most.</li>
 </ul>
 
 <!-- ============================ 16 ============================ -->
 <h1>16. Conclusion</h1>
-<p>We implemented and delivered a complete, reproducible NLP pipeline for Amharic named entity recognition and political relation extraction, covering data collection, normalization, tokenization, model adaptation, evaluation and web deployment. The system reaches an entity-level F1 of <b>0.760</b> on the MasakhaNER Amharic test set, extracts nine types of political relations (F1 0.745 end-to-end), and answers requests through a spaCy pipeline, a FastAPI backend and a Gradio interface in about 10–35 ms on a CPU.</p>
-<p>Beyond the numbers, the project produced several insights about Amharic: homophone normalization changes 7.9% of tokens; a monolingual tokenizer fragments Amharic far less than a multilingual one, yet no frequency-based tokenizer respects clitic boundaries; NER models struggle with new inflections of known names and with genitive <span class="am">የ-</span> forms, and domain adaptation narrows this gap; LoRA is efficient but less accurate on this small dataset; and in relation extraction, correct clitic analysis is the single most important factor. All results are reported with confidence intervals and with an honest account of what did not work.</p>
+<p>We implemented and delivered a complete, reproducible NLP pipeline for Amharic named entity recognition and political relation extraction, covering data collection, normalization, tokenization, model adaptation, evaluation and web deployment. The system reaches an entity-level F1 of <b>0.760</b> on the MasakhaNER Amharic test set (0.752 for the faster INT8 version that is served) and extracts nine types of political relations (F1 0.745 end-to-end on our own development set). It is available through a bilingual web site, a FastAPI backend and a Gradio interface, and needs about 9 ms per sentence on a CPU.</p>
+<p>Beyond the numbers, the project produced several insights about Amharic: homophone normalization changes 7.9% of tokens; a monolingual tokenizer fragments Amharic far less than a multilingual one, yet no frequency-based tokenizer respects clitic boundaries; NER models struggle with new inflections of known names and with genitive <span class="am">የ-</span> forms, and domain adaptation may narrow this gap, although our test set is too small to be sure; LoRA is efficient but less accurate on this small dataset; and in relation extraction, correct clitic analysis raised F1 from 0.826 to 0.973 on our development set. The main NER results are reported with confidence intervals and with an honest account of what did not work.</p>
 
 <!-- ============================ 17 ============================ -->
 <h1>17. Glossary</h1>
@@ -932,6 +991,7 @@ bash scripts/run_pipeline.sh       # every stage in order, ~2–3 h on an 8-core
   <tr><td>src/amner/build_corpus.py</td><td>Applies normalization to all data; de-duplication; leakage guard; statistics</td></tr>
   <tr><td>src/amner/bio.py</td><td>Converts BIO label sequences to entity spans</td></tr>
   <tr><td>src/amner/morphology.py</td><td>Clitic analyser (greedy and lexicon), lemmas, affix buckets, augmentation</td></tr>
+  <tr><td>src/amner/resources/protected_names.txt</td><td>Names that must not be split, such as Yemen</td></tr>
   <tr><td>src/amner/build_lexicon.py</td><td>Builds the 87,975-word frequency lexicon</td></tr>
   <tr><td>src/amner/tokenization.py</td><td>Trains BPE/WordPiece, evaluates tokenizers, extends the backbone vocabulary</td></tr>
   <tr><td>src/amner/data.py</td><td>Loads NER data, augmentation, subword label alignment</td></tr>
@@ -948,10 +1008,14 @@ bash scripts/run_pipeline.sh       # every stage in order, ~2–3 h on an 8-core
   <tr><td>runs/</td><td>TensorBoard event files of all training runs</td></tr>
   <tr><td>scripts/launch_demo.sh · rehearse_demo.py</td><td>One-command demo launcher · end-to-end rehearsal checks</td></tr>
   <tr><td>src/amner/spacy_pipeline.py / service.py</td><td>spaCy custom pipeline / shared analysis entry point</td></tr>
-  <tr><td>api/main.py · app/gradio_app.py</td><td>FastAPI backend · Gradio interface</td></tr>
+  <tr><td>api/main.py · web/ · app/gradio_app.py</td><td>FastAPI backend · web site · Gradio interface</td></tr>
   <tr><td>scripts/run_pipeline.sh · deploy_space.py</td><td>Full reproduction · Hugging Face deployment</td></tr>
   <tr><td>eval/re_gold.jsonl</td><td>25-sentence relation gold set</td></tr>
-  <tr><td>tests/</td><td>16 unit tests</td></tr>
+  <tr><td>tests/</td><td>45 tests</td></tr>
+  <tr><td>Dockerfile · requirements-serve.txt</td><td>Container for the web site and API · its library versions</td></tr>
+  <tr><td>.github/workflows/tests.yml</td><td>Runs the tests on every pull request</td></tr>
+  <tr><td>requirements.lock · space/MODEL_CARD.md</td><td>Exact package versions for training · description of the model for the Hub</td></tr>
+  <tr><td>CONTRIBUTING.md</td><td>How the group makes changes and resolves conflicts</td></tr>
   <tr><td>reports/</td><td>All metrics (JSON), RESULTS.md, error analyses, figure</td></tr>
   <tr><td>PROCESS.md · README.md</td><td>Detailed process log · project overview</td></tr>
 </table>
