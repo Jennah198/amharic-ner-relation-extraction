@@ -5,7 +5,7 @@ pipeline_tag: token-classification
 base_model: rasyosef/roberta-medium-amharic
 datasets: [masakhane/masakhaner]
 ---
-# Amharic NER (PER, ORG, LOC, DATE)
+# Mezgeb: Amharic NER (PER, ORG, LOC, DATE)
 
 RoBERTa encoder adapted to 26k sentences of Amharic news, then fine-tuned on the Amharic part of MasakhaNER (1,750 training sentences).
 

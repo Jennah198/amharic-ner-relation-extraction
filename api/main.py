@@ -43,7 +43,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="Amharic NER & Relation Extraction API", version="1.1.0", lifespan=lifespan,
+app = FastAPI(title="Mezgeb: Amharic NER & Relation Extraction API", version="1.1.0", lifespan=lifespan,
               description="Morphology-aware Amharic named entities (PER, ORG, LOC, DATE) "
                           "and political relations from news text.")
 

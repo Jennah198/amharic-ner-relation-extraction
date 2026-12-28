@@ -10,7 +10,7 @@ from huggingface_hub import HfApi
 ROOT = Path(__file__).resolve().parents[1]
 
 SPACE_README = """---
-title: Amharic NER & Relation Extraction
+title: Mezgeb - Amharic NER & Relations
 emoji: 🇪🇹
 colorFrom: green
 colorTo: yellow
