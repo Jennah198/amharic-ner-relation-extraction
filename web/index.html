@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Find people, organisations, places, dates and political relations in Amharic news text.">
+  <title>Amharic name finder</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/noto-sans-ethiopic-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">Skip to content</a>
+  <header class="top">
+    <strong class="brand" data-i18n="brand">Amharic name finder</strong>
+    <nav aria-label="Main">
+      <a href="#analyze" data-i18n="navAnalyze">Analyze</a>
+      <a href="#how" data-i18n="navHow">How it works</a>
+    </nav>
+    <button type="button" id="lang" class="quiet"></button>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section id="view-analyze" class="analyze">
+      <form id="form" class="input">
+        <h1><label for="text" data-i18n="title">Find who, where and when in Amharic news</label></h1>
+        <textarea id="text" lang="am" rows="9" spellcheck="false" aria-describedby="count problem" data-i18n-placeholder="placeholder"></textarea>
+        <div class="under">
+          <span id="count"></span>
+          <span>
+            <button type="button" id="open" class="quiet" data-i18n="openFile">Open a .txt file</button>
+            <button type="button" id="clear" class="quiet" data-i18n="clear">Clear</button>
+          </span>
+          <input type="file" id="file" accept=".txt,text/plain" hidden>
+        </div>
+        <p id="problem" class="problem" role="alert" hidden></p>
+        <button type="submit" id="go" class="primary" data-i18n="analyze">Analyze text</button>
+        <div class="examples">
+          <h2 data-i18n="tryOne">Try an example</h2>
+          <div id="examples"></div>
+        </div>
+      </form>
+
+      <div class="output">
+        <p id="status" class="sr" role="status"></p>
+        <div id="empty" class="empty">
+          <h2 data-i18n="emptyTitle">Your marked-up text appears here</h2>
+          <p data-i18n="emptyBody">Paste an article or pick an example. People, organisations, places and dates are marked in your own spelling, with the relations between them listed below.</p>
+        </div>
+        <div id="skeleton" class="skeleton" aria-hidden="true" hidden><i></i><i></i><i></i><i></i></div>
+        <div id="results" hidden>
+          <p id="stale" class="note" data-i18n="stale" hidden>You changed the text. Analyze again to update these results.</p>
+          <div class="bar">
+            <div id="filters" class="filters" role="group" data-i18n-label="filterLabel"></div>
+            <div class="actions">
+              <button type="button" id="copy" class="quiet" data-i18n="copy">Copy</button>
+              <button type="button" id="csv" class="quiet" data-i18n="csv">Save CSV</button>
+              <button type="button" id="json" class="quiet" data-i18n="json">Save JSON</button>
+            </div>
+          </div>
+          <div id="marked" class="marked" lang="am"></div>
+          <p class="hint" data-i18n="markHint">Select a marked name to see details or correct it.</p>
+          <h2 data-i18n="relTitle">Relations</h2>
+          <ul id="relations" class="relations"></ul>
+          <h2 data-i18n="entTitle">Names and dates</h2>
+          <div class="scroll" id="entities"></div>
+          <p class="hint" data-i18n="notice">Found by a machine-learning model, which makes mistakes. Check the source before you quote it.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-how" class="how" hidden>
+      <h1 data-i18n="howTitle">How a sentence is read</h1>
+      <p class="lead" data-i18n="howLead">Amharic spells one sound several ways and attaches small words to names. These are the steps that deal with both before the model looks for names.</p>
+      <form id="how-form" class="oneline">
+        <label for="how-text" data-i18n="howLabel">Word or short sentence</label>
+        <input id="how-text" lang="am" maxlength="300" value="ለኢትዮጵያንም ዐቢይ አሕመድ ከኬንያው ፳፻፲፯">
+        <button class="primary" data-i18n="howGo">Show the steps</button>
+      </form>
+      <p id="how-problem" class="problem" role="alert" hidden></p>
+      <div id="how-out" hidden>
+        <h2 data-i18n="s1">One spelling for each sound</h2>
+        <p data-i18n="s1b">Letters that sound the same are written one way, and links, mentions and emoji are removed.</p>
+        <p id="diff" class="diff" lang="am"></p>
+        <p id="normal" class="marked" lang="am"></p>
+        <h2 data-i18n="s2">Small words split from names</h2>
+        <p data-i18n="s2b">Prefixes such as የ- (of) and በ- (in), and endings such as -ን, are separated only when the rest is a known word.</p>
+        <ul id="split" class="split" lang="am"></ul>
+        <h2 data-i18n="s3">How tokenizers cut the same text</h2>
+        <p data-i18n="s3b">A model reads pieces, not words. Fewer pieces per word usually means the tokenizer knows Amharic better.</p>
+        <div id="toks" class="scroll"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="pop" class="pop" popover role="dialog" aria-labelledby="pop-name">
+    <h2 id="pop-name" lang="am"></h2>
+    <dl id="pop-facts"></dl>
+    <label for="pop-type" data-i18n="correct">Correct the type</label>
+    <select id="pop-type"></select>
+    <p class="hint" data-i18n="correctHint">Corrections stay in this page and are included when you save.</p>
+  </div>
+</body>
+</html>
