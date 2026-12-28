@@ -1,0 +1,10 @@
+# Only what the web site and API need (used by the Dockerfile and CI).
+# Newer than requirements.txt on purpose: these carry the security fixes. Training
+# still needs transformers 4.x (Trainer(tokenizer=...) was removed in 5).
+fastapi==0.168.5
+numpy==2.5.5
+spacy==3.8.21
+tokenizers==0.23.3
+torch==2.16.0
+transformers==5.27.1
+uvicorn==0.58.0

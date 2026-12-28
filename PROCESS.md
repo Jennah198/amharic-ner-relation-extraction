@@ -559,6 +559,12 @@ deploy later). The script and model are ready; run it after logging in.
 * **Relations** are rule-based and assessed on a small development set (see §7.3).
 * **Compute**: everything ran on a CPU, so MLM adaptation saw only ~26k sentences.
   More steps on a GPU would likely help more.
+* **Relation test set**: written by us together with the rules, so its scores are
+  optimistic. It has no negated sentences; `tests/test_relations.py` covers those.
+* **Negation and sentence limits**: negated events (አልተወያዩም), ended conflicts and
+  former office holders are skipped by rule. A line break ends a sentence, so text
+  copied with hard-wrapped lines should be unwrapped first.
+* **One seed per run**: differences between close runs may be noise (§ significance).
 * Telegram data was not included (credentials), see §2.4.
 
 ## 10. Who can run what (group of four)
