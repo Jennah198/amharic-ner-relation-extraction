@@ -1,11 +1,13 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "amner"
 version = "0.1.0"
 description = "Morphology-aware Amharic named entity recognition and political relation extraction"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 
 [tool.setuptools.packages.find]

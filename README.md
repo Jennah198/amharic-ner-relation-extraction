@@ -120,9 +120,23 @@ Any Hub encoder can be swapped in with `--model` / `--base-model`.
 
 ## Data & licences
 
+The code is under the [MIT License](LICENSE). MIT does not cover the third-party
+material below, news text quoted from it, or the trained weights.
+
+| Source | Licence stated by its authors |
+|---|---|
+| MasakhaNER | CC BY-NC 4.0 in its dataset card and GitHub README (the Hub tag says "unknown") |
+| MasakhaNEWS | Conflicting: Hub tag AFL-3.0, card text non-commercial. We treat it as non-commercial |
+| `rasyosef/amharic-news-category-classification` | CC BY 4.0 |
+| `rasyosef/roberta-medium-amharic` (base model) | None stated |
+| BBC Amharic articles | Copyright BBC |
+
+The trained weights are not published. They derive from non-commercial data and
+from a base model with no stated licence, so its author must be asked first.
+
 MasakhaNER, MasakhaNEWS and
 `rasyosef/amharic-news-category-classification` are downloaded from the Hub at
-run time and not redistributed (see each dataset card for its licence). BBC articles were scraped politely for
+run time and not redistributed. BBC articles were scraped politely for
 research and are not redistributed either. Only a 200-sentence sample of the
 cleaned corpus (without BBC text) and the word-frequency lexicon are committed.
 The web font is Noto Sans Ethiopic (SIL Open Font License, `web/fonts/OFL.txt`).
