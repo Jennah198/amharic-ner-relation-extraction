@@ -1,4 +1,6 @@
-# Morphology-Aware Amharic NER & Relation Extraction
+# Mezgeb (መዝገብ)
+
+**Morphology-aware Amharic NER & relation extraction.** *Mezgeb* means "record" or "register" in Amharic.
 
 End-to-end NLP pipeline that extracts **persons, organizations, locations and
 dates** and **political relations** (who leads what, who met whom, who signed

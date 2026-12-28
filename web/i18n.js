@@ -1,7 +1,7 @@
 // Interface text. Amharic wording should be checked by a native speaker on the team.
 export const STRINGS = {
   en: {
-    skip: "Skip to content", brand: "Amharic name finder", navAnalyze: "Analyze", navHow: "How it works",
+    skip: "Skip to content", brand: "Mezgeb", pageTitle: "Mezgeb · Amharic name finder", navAnalyze: "Analyze", navHow: "How it works",
     other: "አማርኛ", otherLabel: "Show the site in Amharic",
     title: "Find who, where and when in Amharic news", placeholder: "Paste Amharic news text here…",
     count: (n, max) => `${n.toLocaleString("en")} of ${max.toLocaleString("en")} characters`,
@@ -33,7 +33,7 @@ export const STRINGS = {
     rel: { LEADER_OF: "leads", HOLDS_TITLE: "has the title", SPOKESPERSON_OF: "speaks for", MEMBER_OF: "represents or belongs to", MET_WITH: "met with", AGREEMENT_WITH: "made an agreement with", CONFLICT_WITH: "is in conflict with", LOCATED_IN: "is located in", EVENT_DATE: "acted on" },
   },
   am: {
-    skip: "ወደ ይዘቱ ዝለል", brand: "የአማርኛ ስም ፈላጊ", navAnalyze: "መተንተኛ", navHow: "እንዴት ይሠራል",
+    skip: "ወደ ይዘቱ ዝለል", brand: "መዝገብ", pageTitle: "መዝገብ · የአማርኛ ስም ፈላጊ", navAnalyze: "መተንተኛ", navHow: "እንዴት ይሠራል",
     other: "English", otherLabel: "ድረ ገጹን በእንግሊዝኛ አሳይ",
     title: "በአማርኛ ዜና ውስጥ ማን፣ የት እና መቼ የሚለውን ያግኙ", placeholder: "የአማርኛ የዜና ጽሑፍ እዚህ ያስገቡ…",
     count: (n, max) => `ከ${max.toLocaleString("en")} ፊደላት ${n.toLocaleString("en")}`,

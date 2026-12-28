@@ -259,7 +259,7 @@ function renderSteps() {
 function applyLanguage() {
   const s = t();
   document.documentElement.lang = lang;
-  document.title = s.brand;
+  document.title = s.pageTitle;
   for (const n of document.querySelectorAll("[data-i18n]")) n.textContent = s[n.dataset.i18n];
   for (const n of document.querySelectorAll("[data-i18n-placeholder]")) n.placeholder = s[n.dataset.i18nPlaceholder];
   for (const n of document.querySelectorAll("[data-i18n-label]")) n.ariaLabel = s[n.dataset.i18nLabel];
