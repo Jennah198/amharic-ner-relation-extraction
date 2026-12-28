@@ -794,7 +794,7 @@ REL  ኢትዮጵያ        AGREEMENT_WITH  ሱዳን</pre>
 </table>
 
 <h2>12.8 Hugging Face Spaces</h2>
-<p><code>scripts/deploy_space.py</code> (after <code>huggingface-cli login</code> with a write token) uploads the selected model to a Hub model repository and creates a Gradio Space containing <code>app.py</code>, the <code>amner</code> package, the custom tokenizer files (for the Tokenizer tab) and a minimal <code>requirements.txt</code>; at start-up the Space downloads the model from the Hub. The group chose to perform this deployment later (it requires a Hugging Face write token); the model and script are ready, but a real deployment has not been tried yet. A licence for the project must also be chosen first: MasakhaNER's licence is listed as “unknown” on the Hub, and this should be settled before the trained weights are published.</p>
+<p><code>scripts/deploy_space.py</code> (after <code>huggingface-cli login</code> with a write token) uploads the selected model to a Hub model repository and creates a Gradio Space containing <code>app.py</code>, the <code>amner</code> package, the custom tokenizer files (for the Tokenizer tab) and a minimal <code>requirements.txt</code>; at start-up the Space downloads the model from the Hub. The group chose to perform this deployment later (it requires a Hugging Face write token); the model and script are ready, but a real deployment has not been tried yet. The code is under the MIT License, but the weights need separate permission before they are published: the base model states no licence, so its author must be asked. MasakhaNER's authors license their data under CC BY-NC 4.0, so the weights are intended for non-commercial use only.</p>
 
 <h2>12.9 Docker image and automated tests</h2>
 <pre>docker build -t amner .
@@ -889,7 +889,7 @@ bash scripts/run_pipeline.sh       # every stage in order, ~2–3 h on an 8-core
   <li><b>One training seed per configuration.</b> Small differences between runs may be chance. Domain adaptation gave no significant gain in overall F1.</li>
   <li><b>Line breaks end a sentence.</b> Text copied with a line break inside sentences should be unwrapped first.</li>
   <li><b>Scores are not probabilities.</b> The displayed model score is a raw softmax value and was not calibrated.</li>
-  <li><b>Open tasks for the group:</b> choose a licence, have a native speaker check the interface text and the relation sentences, and deploy the Hugging Face Space.</li>
+  <li><b>Open tasks for the group:</b> ask the base model's author for permission to publish the weights, have a native speaker check the interface text and the relation sentences, and deploy the Hugging Face Space.</li>
   <li><b>Telegram data</b> was not collected (credentials); adding it would test robustness on noisier text, where normalization matters most.</li>
 </ul>
 

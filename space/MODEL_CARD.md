@@ -24,4 +24,4 @@ RoBERTa encoder adapted to 26k sentences of Amharic news, then fine-tuned on the
 - Do not use the output as evidence about a person without checking the source text.
 
 ## Licence
-No licence has been chosen yet. MasakhaNER's licence is listed as "unknown" on the Hub; settle that before publishing these weights.
+Not settled: do not publish these weights yet. The base model, `rasyosef/roberta-medium-amharic`, states no licence, so its author must be asked first. The training data (MasakhaNER) is CC BY-NC 4.0 according to its authors, so the intended licence for the weights is CC BY-NC 4.0, with credit to MasakhaNER, MasakhaNEWS and rasyosef. The project's MIT License covers the code only.
