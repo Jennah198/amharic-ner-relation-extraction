@@ -1,0 +1,22 @@
+name: tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-serve.txt
+      - run: pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-serve.txt pytest httpx
+      # tests that need the trained model skip themselves here; run them locally too
+      - run: python -m pytest -q
+      - run: node --check web/app.js && node --check web/i18n.js

@@ -1,0 +1,10 @@
+*
+!requirements-serve.txt
+!src
+!api
+!web
+!artifacts/tokenizers
+!artifacts/ner/best
+**/__pycache__
+**/*.egg-info
+src/amner/collect
