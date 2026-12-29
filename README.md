@@ -32,7 +32,7 @@ scrape / download ─► normalize & clean ─► tokenizers ─► MLM adaptati
 | Domain adaptation | no significant NER gain: +0.0005 F1 [95% CI −0.021, +0.020] over the unadapted backbone |
 | Morphology | recall on prefixed entities 0.767 → 0.795 after adaptation (6 more of 210; not tested for significance). Clitic augmentation lowered test F1, so the served model does not use it |
 | LoRA | 2.8% of weights trainable, val F1 0.787 (≈ full FT), test F1 0.730 |
-| Relations | F1 **0.745** end-to-end, 0.973 with gold entities. Both are development scores: we wrote the rules and the 25 test sentences ourselves |
+| Relations | F1 **0.760** end-to-end, 0.973 with gold entities. Both are development scores: we wrote the rules and the 25 test sentences ourselves |
 | Serving | INT8: 9.1 ms/sentence, 2.35× faster, 1.8× smaller, −0.009 F1 |
 
 ![Web site](docs/site.png)
@@ -64,7 +64,7 @@ tensorboard --logdir runs                                          # training cu
 ```
 
 The web site (`web/`, plain HTML/CSS/JS, no build step) marks names in the text as you typed it,
-lists relations under the sentence they came from, lets you correct a type and exports CSV or JSON,
+lists relations under the sentence they came from, draws them as a map, lets you correct a type and exports CSV or JSON,
 in Amharic or English. The API allows 10,000 characters per text and 120 requests per minute and
 address (`AMNER_RATE_LIMIT`).
 

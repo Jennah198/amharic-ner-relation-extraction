@@ -1,4 +1,5 @@
 import { STRINGS, EXAMPLES, SAMPLE } from "./i18n.js";
+import { buildGraph, drawMap } from "./map.js";
 
 const $ = (id) => document.getElementById(id);
 const TYPES = ["PER", "ORG", "LOC", "DATE"];
@@ -83,6 +84,7 @@ async function analyze() {
     $("skeleton").hidden = true;
     $("results").hidden = !result;
     $("empty").hidden = !!result;
+    renderMap(); // needs the width of the panel, so only once it is visible
     $("go").disabled = false;
     $("go").textContent = t().analyze;
     updateCount();
@@ -127,6 +129,7 @@ function render() {
   $("marked").replaceChildren(...parts);
 
   renderRelations(cut);
+  if (!$("results").hidden) renderMap();
   renderTable(ents);
 }
 
@@ -164,6 +167,16 @@ function renderRelations(cut) {
         name(r.head_display, r.head_span), el("span", {}, s.rel[r.relation] ?? r.relation), arrow(), name(r.tail_display, r.tail_span))));
   });
   $("relations").replaceChildren(...(items.length ? items : [el("li", { className: "hint" }, s.noRelations)]));
+}
+
+function renderMap() {
+  if (!result) return;
+  const s = t(), labels = new Map(result.entities.map((e) => [e.token_start, e.label]));
+  const graph = buildGraph(relations(), (start) => labels.get(start), $("map").clientWidth);
+  $("map-part").hidden = !graph.boxes.length;
+  $("map-more").hidden = !graph.dropped;
+  $("map-more").textContent = s.mapMore(graph.dropped);
+  drawMap($("map"), graph, s.rel, s.mapLabel);
 }
 
 function table(heads, rows) {
@@ -322,6 +335,12 @@ $("file").onchange = async (e) => {
   } catch { setProblem("errFile"); }
 };
 $("examples").append(...EXAMPLES.map((x) => el("button", { type: "button", lang: "am", onclick: () => { $("text").value = x; analyze(); } }, x)));
+let mapWidth = 0;
+new ResizeObserver(([entry]) => { // first shown, or the window changed size
+  const w = Math.floor(entry.contentRect.width);
+  if (w && w !== mapWidth) renderMap();
+  mapWidth = w;
+}).observe($("map"));
 addEventListener("hashchange", route);
 applyLanguage();
 route();

@@ -72,7 +72,7 @@ Perplexity on held-out news: **12.4 → 9.85** (800 steps, 3039.5 s, vocab 32,05
 |---|---:|---:|---:|
 | gold_entities_greedy_analyzer | 0.833 | 0.818 | 0.826 |
 | gold_entities | 0.982 | 0.964 | 0.973 |
-| end_to_end | 0.808 | 0.691 | 0.745 |
+| end_to_end | 0.844 | 0.691 | 0.760 |
 
 ## Inference optimization (CPU, dynamic INT8 quantization)
 

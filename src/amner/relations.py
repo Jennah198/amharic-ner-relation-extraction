@@ -261,6 +261,8 @@ class RelationExtractor:
             if not found:
                 continue
             title, ti = found
+            if any(x["label"] == "PER" and ti < x["token_start"] < e["token_start"] for x in ents):
+                continue  # the title belongs to the person right after it, not to the next one
             if any(FORMER in tokens[k] for k in range(max(0, ti - 4), ti) if sid[k] == sid[ti]):
                 continue  # held the office in the past
             add_title(e, title, ti)

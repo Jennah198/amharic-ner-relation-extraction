@@ -105,7 +105,7 @@ tests/                unit tests (pytest)
 uv venv --python 3.12 .venv && source .venv/bin/activate
 uv pip install --extra-index-url https://download.pytorch.org/whl/cpu torch==2.5.1+cpu
 uv pip install -r requirements.txt && uv pip install -e .
-pytest -q        # 16 tests, < 1 s
+pytest -q        # 52 tests, a few seconds
 ```
 Python 3.12 (not the system 3.14) because the PyTorch/spaCy wheels support it.
 Note: on our network PyPI downloaded at only ~30 KB/s while the Hugging Face Hub
@@ -432,7 +432,7 @@ deliberately hard cases (a person's "counterpart", a polity glued to the title,
 |---|---:|---:|---:|
 | gold entities, **greedy** clitic analyzer (ablation) | 0.833 | 0.818 | 0.826 |
 | gold entities, **lexicon** clitic analyzer | **0.982** | **0.964** | **0.973** |
-| end-to-end (entities from `dapt_full`) | 0.808 | 0.691 | 0.745 |
+| end-to-end (entities from `dapt_full`) | 0.844 | 0.691 | 0.760 |
 
 * The only difference between the first two rows is the clitic analyzer. Greedy
   stripping produces wrong argument names (`ሱዳ`, `ፑቲ`, `ገሰ ቱሉ`), so
