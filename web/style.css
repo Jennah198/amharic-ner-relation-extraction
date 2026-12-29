@@ -95,6 +95,21 @@ button.mark:hover { text-decoration: underline; text-underline-offset: .3em; }
 .triple svg { flex: none; color: var(--soft); }
 .evidence { color: var(--soft); margin: 0 0 .5rem; }
 
+.map { margin-top: .75rem; font-family: "Noto Sans Ethiopic", system-ui, sans-serif; }
+.map svg { display: block; max-width: 100%; }
+.map text { text-anchor: middle; font-size: 13px; fill: var(--ink); }
+.map .name rect { fill: var(--b); stroke: var(--c); }
+.map .name .inner { fill: var(--panel); }
+.map .name text { font-size: 16px; font-weight: 700; fill: var(--c); }
+.map .name .sub { font-size: 13px; font-weight: 400; fill: var(--soft); }
+.map .name .sub[data-t] { fill: var(--c); }
+.map .link { fill: none; stroke: var(--soft); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+.about { max-width: 84rem; margin: auto; padding: 1.5rem clamp(1rem, 3vw, 2rem) 3rem; border-top: 1px solid var(--line); }
+.about h2 { margin-top: 0; }
+.about a { color: var(--accent); }
+.about dd { overflow-wrap: anywhere; }
+
 .scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; margin-top: .5rem; }
 th { text-align: start; color: var(--soft); font-weight: 400; font-size: .9rem; }
@@ -133,4 +148,4 @@ dt { color: var(--soft); } dd { margin: 0; }
   .oneline { grid-template-columns: 1fr auto; } .oneline label { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
-@media print { .top, .input, .bar, .hint { display: none; } }
+@media print { .about, .top, .input, .bar, .hint { display: none; } }

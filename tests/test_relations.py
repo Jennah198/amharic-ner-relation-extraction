@@ -94,3 +94,10 @@ def test_not_taking_office():
     # the person met on the way is not the one who took office
     t = triples("ሊዝ ትረስ ከንግሥት ኤልዛቤጥ ጋር ተገናኝተው ጠቅላይ ሚኒስትር ሆኑ ።", [("ሊዝ ትረስ", "PER"), ("ኤልዛቤጥ", "PER")])
     assert {h for h, r, _ in t if r == "HOLDS_TITLE"} == {"ሊዝ ትረስ"}
+
+
+def test_a_title_does_not_jump_to_the_next_person():
+    t = triples("የኢትዮጵያ ፕሬዚዳንት ዐቢይ አሕመድ ከሐሰን ሼክ ጋር ተወያዩ ።",
+                [("የኢትዮጵያ", "LOC"), ("ዐቢይ አሕመድ", "PER"), ("ከሐሰን ሼክ", "PER")])
+    assert {h for h, r, _ in t if r in ("LEADER_OF", "HOLDS_TITLE")} == {"አቢይ አህመድ"}
+    assert any(r == "MET_WITH" for _, r, _ in t)

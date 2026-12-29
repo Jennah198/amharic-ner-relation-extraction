@@ -66,6 +66,12 @@
           <p class="hint" data-i18n="markHint">Select a marked name to see details or correct it.</p>
           <h2 data-i18n="relTitle">Relations</h2>
           <ul id="relations" class="relations"></ul>
+          <div id="map-part">
+            <h2 data-i18n="mapTitle">Relationship map</h2>
+            <p class="hint" data-i18n="mapHint">A person inside a box holds an office there. Lines show meetings, agreements and conflicts.</p>
+            <div id="map" class="map" lang="am"></div>
+            <p id="map-more" class="hint" hidden></p>
+          </div>
           <h2 data-i18n="entTitle">Names and dates</h2>
           <div class="scroll" id="entities"></div>
           <p class="hint" data-i18n="notice">Found by a machine-learning model, which makes mistakes. Check the source before you quote it.</p>
@@ -96,6 +102,21 @@
       </div>
     </section>
   </main>
+
+  <footer class="about">
+    <h2 data-i18n="aboutTitle">About Mezgeb</h2>
+    <p data-i18n="aboutBody">Mezgeb marks the people, organisations, places and dates in Amharic news and shows how they are connected. The name means “record” in Amharic. It is a student project.</p>
+    <dl>
+      <dt data-i18n="aboutModel">Built on</dt>
+      <dd><a href="https://huggingface.co/rasyosef/roberta-medium-amharic">roberta-medium-amharic</a>, Yosef Worku Alemneh</dd>
+      <dt data-i18n="aboutData">Learned from</dt>
+      <dd><a href="https://github.com/masakhane-io/masakhane-ner">MasakhaNER</a> (CC BY-NC 4.0), <a href="https://github.com/masakhane-io/masakhane-news">MasakhaNEWS</a>, <a href="https://huggingface.co/datasets/rasyosef/amharic-news-category-classification">Amharic news dataset</a>, BBC Amharic</dd>
+      <dt data-i18n="aboutTeam">Made by</dt>
+      <dd>Nezira Worku, Rahmet, abukitheunique, elham-abdu</dd>
+      <dt data-i18n="aboutCode">Code</dt>
+      <dd><a href="https://github.com/Jennah198/amharic-ner-relation-extraction">GitHub</a></dd>
+    </dl>
+  </footer>
 
   <div id="pop" class="pop" popover role="dialog" aria-labelledby="pop-name">
     <h2 id="pop-name" lang="am"></h2>

@@ -62,11 +62,11 @@
     <tr><td><b>Language</b></td><td>Amharic (አማርኛ), Ge'ez / Fidel script</td></tr>
     <tr><td><b>Required stack</b></td><td>MasakhaNER · Amharic RoBERTa (AmBERTa-class) · spaCy custom pipeline · BIO tagging</td></tr>
     <tr><td><b>Stages</b></td><td>Collection · Normalization · Tokenization · Adaptation · Evaluation · Deployment</td></tr>
-    <tr><td><b>Main result</b></td><td>NER F1 0.760 on MasakhaNER Amharic test (0.752 as served, INT8) · Relation F1 0.745 end-to-end on our own development set</td></tr>
+    <tr><td><b>Main result</b></td><td>NER F1 0.760 on MasakhaNER Amharic test (0.752 as served, INT8) · Relation F1 0.760 end-to-end on our own development set</td></tr>
     <tr><td><b>Code</b></td><td>github.com/Jennah198/amharic-ner-relation-extraction</td></tr>
     <tr><td><b>Date</b></td><td>December 2026 (second edition; first edition November 2026)</td></tr>
   </table>
-  <div class="note" style="margin-top:28pt"><b>What changed since the November edition.</b> The trained models and the reported scores are the same. The code around them was corrected and extended in December 2026: long texts are tagged to the end, negated events no longer produce relations, whole Ethiopic numbers are converted, and some names are protected from clitic stripping (Section 13). A web site, request limits, a Docker image and automated tests were added (Section 12). NER, relation and INT8 scores were measured again on the corrected code and did not change. Some conclusions are now worded more carefully (Sections 9.2 and 9.3).</div>
+  <div class="note" style="margin-top:28pt"><b>What changed since the November edition.</b> The trained models and their entity scores are the same. The code around them was corrected and extended in December 2026: long texts are tagged to the end, negated events no longer produce relations, whole Ethiopic numbers are converted, and some names are protected from clitic stripping (Section 13). A web site, request limits, a Docker image and automated tests were added (Section 12). NER and INT8 scores were measured again on the corrected code and did not change; the end-to-end relation score rose from 0.745 to 0.760, because a title is no longer also given to the next person in the sentence. The web site now draws the relations as a map. Some conclusions are now worded more carefully (Sections 9.2 and 9.3).</div>
 </section>
 
 <!-- ============================ TOC ============================ -->
@@ -103,9 +103,9 @@
   <tr><td>Tokenization</td><td>BPE + WordPiece trained; 5 tokenizers compared; backbone vocabulary extended</td><td>fertility 1.34 (Amharic) vs 2.07 (XLM-R)</td></tr>
   <tr><td>Adaptation</td><td>Masked-LM domain adaptation; full fine-tuning, LoRA, morphology-aware augmentation (5 runs)</td><td>perplexity 12.40 → 9.85</td></tr>
   <tr><td>Evaluation</td><td>seqeval F1, strict F1, per-type, bootstrap CIs, normalization ablation, morphological buckets</td><td><b>test F1 0.760</b> [0.721, 0.795]</td></tr>
-  <tr><td>Relations</td><td>9 political relation types extracted with Amharic-aware patterns</td><td>F1 0.745 end-to-end, 0.973 with gold entities (development scores, Section 10.3)</td></tr>
+  <tr><td>Relations</td><td>9 political relation types extracted with Amharic-aware patterns</td><td>F1 0.760 end-to-end, 0.973 with gold entities (development scores, Section 10.3)</td></tr>
   <tr><td>Optimization</td><td>Dynamic INT8 quantization</td><td>2.35× faster, 1.82× smaller, −0.009 F1</td></tr>
-  <tr><td>Deployment</td><td>spaCy custom pipeline + FastAPI backend with request limits + bilingual web site + Gradio UI with 5 tabs + TensorBoard + Docker image + automated tests + Hugging Face Spaces script</td><td>9.1 ms per sentence on CPU (INT8); 45 tests; rehearsal 8/8 passed</td></tr>
+  <tr><td>Deployment</td><td>spaCy custom pipeline + FastAPI backend with request limits + bilingual web site + Gradio UI with 5 tabs + TensorBoard + Docker image + automated tests + Hugging Face Spaces script</td><td>9.1 ms per sentence on CPU (INT8); 52 tests; rehearsal 8/8 passed</td></tr>
 </table>
 
 <!-- ============================ 1 ============================ -->
@@ -337,7 +337,7 @@
 api/main.py (FastAPI) · web/ (web site) · app/gradio_app.py (Gradio UI) · runs/ (TensorBoard)
 Dockerfile · requirements-serve.txt · requirements.lock · .github/workflows/tests.yml
 scripts/ (run_pipeline.sh, launch_demo.sh, rehearse_demo.py, deploy_space.py)
-eval/re_gold.jsonl · reports/ (all metrics) · tests/ (45 tests) · PROCESS.md · README.md</pre>
+eval/re_gold.jsonl · reports/ (all metrics) · tests/ (52 tests) · PROCESS.md · README.md</pre>
 
 <!-- ============================ 4 ============================ -->
 <h1>4. Stage 1 — Data collection</h1>
@@ -691,7 +691,7 @@ eval/re_gold.jsonl · reports/ (all metrics) · tests/ (45 tests) · PROCESS.md 
   <tr><td>Gold entities, <b>greedy</b> clitic analyser (ablation)</td><td class="n">0.833</td><td class="n">0.818</td><td class="n">0.826</td></tr>
   <tr><td>Gold entities, lexicon analyser with the first (strict) threshold</td><td class="n">0.759</td><td class="n">0.746</td><td class="n">0.752</td></tr>
   <tr><td>Gold entities, <b>final lexicon analyser</b></td><td class="n"><b>0.982</b></td><td class="n"><b>0.964</b></td><td class="n"><b>0.973</b></td></tr>
-  <tr><td>End-to-end (entities predicted by dapt_full)</td><td class="n">0.808</td><td class="n">0.691</td><td class="n">0.745</td></tr>
+  <tr><td>End-to-end (entities predicted by dapt_full)</td><td class="n">0.844</td><td class="n">0.691</td><td class="n">0.760</td></tr>
 </table>
 <ul>
   <li>The only difference between the first three rows is the clitic analyser: wrong stripping produces wrong argument names (<span class="am">ሱዳ, ፑቲ, ገሰ ቱሉ, የኢትዮጵያ</span>) and therefore wrong triples. <b>Morphology directly determines relation quality.</b></li>
@@ -800,7 +800,7 @@ REL  ኢትዮጵያ        AGREEMENT_WITH  ሱዳን</pre>
 <pre>docker build -t amner .
 docker run --rm -p 8000:8000 amner       # web site and API at http://127.0.0.1:8000</pre>
 <p>The image contains only what serving needs (code, web site, tokenizers and the selected model) and runs as an unprivileged user. It is 2.3 GB, mostly PyTorch. The trained model must be on disk when the image is built, because model files are not stored in git. We built the image, started it and confirmed that the site loads and that the example sentence gives the expected five entities and five relations.</p>
-<p>The project has <b>45 tests</b>. GitHub runs them on every pull request; tests that need the trained model are skipped there and must be run locally. The <code>main</code> branch is protected: changes go through a pull request, and it can only be merged after the tests pass. The container and CI use newer library releases than training did. On those releases all 45 tests pass locally, and the model gives the same 72 entities and 49 relations on the 25 relation sentences.</p>
+<p>The project has <b>52 tests</b>. GitHub runs them on every pull request; tests that need the trained model are skipped there and must be run locally. The <code>main</code> branch is protected: changes go through a pull request, and it can only be merged after the tests pass. The container and CI use newer library releases than training did. On those releases all 52 tests pass locally, and the model gives the same 72 entities and 49 relations on the 25 relation sentences.</p>
 
 <!-- ============================ 13 ============================ -->
 <h1>13. Problems encountered and how they were solved</h1>
@@ -833,7 +833,7 @@ docker run --rm -p 8000:8000 amner       # web site and API at http://127.0.0.1:
 <pre>uv venv --python 3.12 .venv && source .venv/bin/activate
 uv pip install --extra-index-url https://download.pytorch.org/whl/cpu torch==2.5.1+cpu
 uv pip install -r requirements.txt -c requirements.lock && uv pip install -e .
-pytest -q                          # 45 tests
+pytest -q                          # 52 tests
 bash scripts/run_pipeline.sh       # every stage in order, ~2–3 h on an 8-core CPU</pre>
 <p>Individual stages: <code>python -m amner.collect.hf_benchmarks</code> · <code>amner.collect.bbc_amharic</code> · <code>amner.build_corpus</code> · <code>amner.build_lexicon</code> · <code>amner.tokenization</code> · <code>amner.train_mlm</code> · <code>amner.train_ner</code> · <code>amner.evaluate</code> · <code>amner.select_best</code> · <code>amner.significance</code> · <code>amner.evaluate_re</code> · <code>amner.optimize</code> · <code>amner.summarize</code>. All random seeds are fixed. Large data and model files are not stored in git; they are regenerated by the pipeline. <code>requirements.lock</code> records the exact version of every installed package.</p>
 <h2>14.2 Commit history (the story of the project)</h2>
@@ -895,7 +895,7 @@ bash scripts/run_pipeline.sh       # every stage in order, ~2–3 h on an 8-core
 
 <!-- ============================ 16 ============================ -->
 <h1>16. Conclusion</h1>
-<p>We implemented and delivered a complete, reproducible NLP pipeline for Amharic named entity recognition and political relation extraction, covering data collection, normalization, tokenization, model adaptation, evaluation and web deployment. The system reaches an entity-level F1 of <b>0.760</b> on the MasakhaNER Amharic test set (0.752 for the faster INT8 version that is served) and extracts nine types of political relations (F1 0.745 end-to-end on our own development set). It is available through a bilingual web site, a FastAPI backend and a Gradio interface, and needs about 9 ms per sentence on a CPU.</p>
+<p>We implemented and delivered a complete, reproducible NLP pipeline for Amharic named entity recognition and political relation extraction, covering data collection, normalization, tokenization, model adaptation, evaluation and web deployment. The system reaches an entity-level F1 of <b>0.760</b> on the MasakhaNER Amharic test set (0.752 for the faster INT8 version that is served) and extracts nine types of political relations (F1 0.760 end-to-end on our own development set). It is available through a bilingual web site, a FastAPI backend and a Gradio interface, and needs about 9 ms per sentence on a CPU.</p>
 <p>Beyond the numbers, the project produced several insights about Amharic: homophone normalization changes 7.9% of tokens; a monolingual tokenizer fragments Amharic far less than a multilingual one, yet no frequency-based tokenizer respects clitic boundaries; NER models struggle with new inflections of known names and with genitive <span class="am">የ-</span> forms, and domain adaptation may narrow this gap, although our test set is too small to be sure; LoRA is efficient but less accurate on this small dataset; and in relation extraction, correct clitic analysis raised F1 from 0.826 to 0.973 on our development set. The main NER results are reported with confidence intervals and with an honest account of what did not work.</p>
 
 <!-- ============================ 17 ============================ -->
@@ -1011,7 +1011,7 @@ bash scripts/run_pipeline.sh       # every stage in order, ~2–3 h on an 8-core
   <tr><td>api/main.py · web/ · app/gradio_app.py</td><td>FastAPI backend · web site · Gradio interface</td></tr>
   <tr><td>scripts/run_pipeline.sh · deploy_space.py</td><td>Full reproduction · Hugging Face deployment</td></tr>
   <tr><td>eval/re_gold.jsonl</td><td>25-sentence relation gold set</td></tr>
-  <tr><td>tests/</td><td>45 tests</td></tr>
+  <tr><td>tests/</td><td>52 tests</td></tr>
   <tr><td>Dockerfile · requirements-serve.txt</td><td>Container for the web site and API · its library versions</td></tr>
   <tr><td>.github/workflows/tests.yml</td><td>Runs the tests on every pull request</td></tr>
   <tr><td>requirements.lock · space/MODEL_CARD.md</td><td>Exact package versions for training · description of the model for the Hub</td></tr>
