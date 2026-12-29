@@ -454,6 +454,8 @@ Relation rules (`src/amner/relations.py`), in short:
    MEMBER_OF, and also HOLDS_TITLE. 25 titles (ጠቅላይ ሚኒስትር, ፕሬዚዳንት,
    ሊቀመንበር, ርዕሰ መስተዳድር, ቃል አቀባይ, …). A title can carry clitics
    (`የጠቅላይ`, `ሊቀመንበሩ`).
+   Taking office is read too, with the title after the person: `<PER> የ<ORG/LOC> <TITLE> ሆኖ ተመረጠ`,
+   `… ነው`, or `<PER>ን … <TITLE> አድርጎ ሾመ`. Deputies, former holders and negated verbs are skipped.
 2. **Verb-final clauses** (Amharic is SOV): MET_WITH / AGREEMENT_WITH /
    CONFLICT_WITH need a trigger *after* the second entity, and that entity must be
    marked as a participant (`ከ-` prefix or `ጋር` "with", coordination with `እና`, or

@@ -64,6 +64,8 @@ main { max-width: 84rem; margin: auto; padding: 1.5rem clamp(1rem, 3vw, 2rem) 4r
 
 .output { background: var(--panel); border-radius: 10px; padding: clamp(1rem, 2.5vw, 2rem); align-self: start; }
 .empty h2 { margin-top: 0; }
+.empty h3 { margin: 1.5rem 0 0; font-size: 1rem; }
+.empty .marked { color: var(--ink); margin-top: .25rem; }
 .empty p, .hint, .lead { color: var(--soft); }
 .hint { font-size: .9rem; }
 .note { background: var(--note); padding: .6rem .85rem; border-radius: 6px; max-width: none; margin-top: 0; }
@@ -80,7 +82,7 @@ main { max-width: 84rem; margin: auto; padding: 1.5rem clamp(1rem, 3vw, 2rem) 4r
 
 .marked { font-size: 1.125rem; line-height: 2.3; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 72ch; margin-top: 1rem; }
 .mark { display: inline-block; line-height: 1.5; min-height: 0; padding: .1rem .4rem; border: 0; border-radius: 4px; background: var(--b); color: var(--c); font-weight: 700; text-align: start; white-space: pre-wrap; }
-.mark:hover { text-decoration: underline; text-underline-offset: .3em; }
+button.mark:hover { text-decoration: underline; text-underline-offset: .3em; }
 .mark.unsure { outline: 1px dashed var(--c); outline-offset: -1px; }
 .mark small { font-weight: 400; font-size: .75rem; margin-inline-start: .4rem; }
 .mark.off { background: none; color: inherit; font-weight: 400; padding-inline: 0; }
@@ -119,6 +121,13 @@ dt { color: var(--soft); } dd { margin: 0; }
 @media (min-width: 60rem) {
   .analyze { grid-template-columns: minmax(20rem, 5fr) 8fr; align-items: start; }
   .input { position: sticky; top: 1.5rem; }
+}
+@media (max-width: 39.99rem) {
+  .top { flex-wrap: nowrap; gap: .5rem; padding-inline: .75rem; font-size: .9375rem; }
+  .top nav { gap: 0; }
+  .top nav a { padding-inline: .5rem; white-space: nowrap; }
+  .top .quiet { padding-inline: .6rem; }
+  #text { height: 9rem; }
 }
 @media (min-width: 40rem) {
   .oneline { grid-template-columns: 1fr auto; } .oneline label { grid-column: 1 / -1; }

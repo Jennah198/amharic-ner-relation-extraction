@@ -4,7 +4,7 @@ from amner.morphology import MorphAnalyzer
 from amner.normalize import normalize
 from amner.relations import RelationExtractor, trigger_in
 
-AN = MorphAnalyzer(freq=Counter({"ኢትዮጵያ": 100, "ኬንያ": 50, "ሱዳን": 30}))
+AN = MorphAnalyzer(freq=Counter({"ኢትዮጵያ": 100, "ኬንያ": 50, "ሱዳን": 30, "ቱሉ": 5}))
 REX = RelationExtractor(analyzer=AN)
 
 
@@ -71,3 +71,26 @@ def test_negation_in_another_clause_does_not_count():
     t = triples("ዐቢይ አሕመድ ከዊልያም ሩቶ ጋር ስላደረጉት ውይይት በተመለከተ ዝርዝር ነገር አልገለጹም ።",
                 [("ዐቢይ አሕመድ", "PER"), ("ከዊልያም ሩቶ", "PER")])
     assert "MET_WITH" in {r for _, r, _ in t}
+
+
+def test_taking_office():
+    who = [("ደራርቱ ቱሉ", "PER"), ("የኢትዮጵያ", "LOC")]
+    want = {("ደራርቱ ቱሉ", "HOLDS_TITLE", "ፕሬዚዳንት"), ("ደራርቱ ቱሉ", "LEADER_OF", "ኢትዮጵያ")}
+    for end in ["ሆና ተመርጣለች", "ሆነው በድጋሚ ተመረጡ", "ሆነች", "ናት"]:
+        assert triples(f"ደራርቱ ቱሉ የኢትዮጵያ ፕሬዚዳንት {end} ።", who) == want
+    assert triples("ምክር ቤቱ ደራርቱ ቱሉን የኢትዮጵያ ፕሬዚዳንት አድርጎ መረጠ ።",
+                   [("ደራርቱ ቱሉን", "PER"), ("የኢትዮጵያ", "LOC")]) == want
+
+
+def test_a_long_title_is_reported_once():
+    t = triples("ዐቢይ አሕመድ የኢትዮጵያ ጠቅላይ ሚኒስትር ሆነው ተሾሙ ።", [("ዐቢይ አሕመድ", "PER"), ("የኢትዮጵያ", "LOC")])
+    assert t == {("አቢይ አህመድ", "HOLDS_TITLE", "ጠቅላይ ሚኒስትር"), ("አቢይ አህመድ", "LEADER_OF", "ኢትዮጵያ")}
+
+
+def test_not_taking_office():
+    who = [("ደራርቱ ቱሉ", "PER"), ("የኢትዮጵያ", "LOC")]
+    for end in ["ፕሬዚዳንት ሆነው አልተመረጡም", "ፕሬዚዳንት ነበሩ", "ፕሬዚዳንት አይደሉም", "ምክትል ፕሬዚዳንት ሆነው ተመረጡ"]:
+        assert not triples(f"ደራርቱ ቱሉ የኢትዮጵያ {end} ።", who)
+    # the person met on the way is not the one who took office
+    t = triples("ሊዝ ትረስ ከንግሥት ኤልዛቤጥ ጋር ተገናኝተው ጠቅላይ ሚኒስትር ሆኑ ።", [("ሊዝ ትረስ", "PER"), ("ኤልዛቤጥ", "PER")])
+    assert {h for h, r, _ in t if r == "HOLDS_TITLE"} == {"ሊዝ ትረስ"}

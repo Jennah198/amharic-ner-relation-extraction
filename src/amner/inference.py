@@ -11,6 +11,7 @@ from transformers import AutoModelForTokenClassification, AutoTokenizer
 from .bio import bio_to_spans
 from .morphology import DEFAULT_ANALYZER
 from .normalize import normalize
+from .places import repair_places
 
 TOKEN_RE = re.compile(r"[^\s።፣፤፦፧!?\"'()\[\],.:;]+|[።፣፤፦፧!?\"'()\[\],.:;]")
 
@@ -95,7 +96,7 @@ class NERTagger:
                     if m > margin[i][w]:
                         margin[i][w] = m
                         out[i][0][w], out[i][1][w] = labels[w - a], scores[w - a]
-        return out
+        return [(repair_places(t, labels), scores) for t, (labels, scores) in zip(sents, out)]
 
     @torch.no_grad()
     def _forward(self, sents: list[list[str]], max_length: int) -> list[tuple[list[str], list[float]]]:

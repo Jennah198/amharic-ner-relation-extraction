@@ -8,6 +8,9 @@ predictions. The patterns exploit three properties of Amharic news prose:
    person:  ``የ<LOC/ORG> <TITLE> <PER>``
    e.g. የኢትዮጵያ ጠቅላይ ሚኒስትር ዐቢይ አሕመድ -> (ዐቢይ አሕመድ, LEADER_OF, ኢትዮጵያ)
 
+   or, when somebody takes office, after the person:
+   ``<PER> የ<LOC/ORG> <TITLE> ሆኖ ተመረጠ`` / ``<PER>ን ... <TITLE> አድርጎ ሾመ``
+
 2. **SOV order with postpositional framing** – the second participant of a
    meeting/agreement is marked by the clitic ``ከ-`` ("with/from") and usually
    the postposition ``ጋር``, and the event verb is clause-final:
@@ -65,8 +68,18 @@ STATEMENT_TRIGGERS = [_N(t) for t in ["ሰጥተዋል", "ሰጡ", "ሰጠ", "�
                                       "ተካሂዷል", "ተደረገ", "ተፈጸመ", "አጸደቀ", "አጽድቋል", "አሳሰቡ", "አሳስበዋል"]]
 LOC_TRIGGERS = [_N(t) for t in ["ውስጥ", "ሚገኘው", "ሚገኝ", "ዋና መሥሪያ ቤቱ"]]
 
+# "… as president was elected": PER [የ-polity] TITLE BECOMING ... TAKES_OFFICE
+BECOMING = {_N(t) for t in ["ሆኖ", "ሆና", "ሆነው", "ሆነ", "ሆነች", "ሆኑ"]}
+MAKING = {_N(t) for t in ["አድርጎ", "አድርጋ", "አድርገው"]}      # made / named him or her
+COPULA = {_N(t) for t in ["ነው", "ናት", "ናቸው"]}            # is (ነበር, "was", is left out)
+TAKES_OFFICE = [_N(t) for t in ["ተመረጠ", "ተመረጡ", "ተመርጧል", "ተመርጣለች", "ተመርጠዋል",
+                                "ተሾመ", "ተሾሙ", "ተሹሟል", "ተሹማለች", "ተሹመዋል", "ተሰየመ", "ተሰየሙ"]]
+APPOINTS = [_N(t) for t in ["መረጠ", "መረጡ", "መርጧል", "መርጠዋል", "ሾመ", "ሾሙ", "ሾሟል", "ሾመዋል"]]
+
 # "… stopped / ended the war": the conflict is not being asserted
 END_WORDS = [_N(t) for t in ["አቆሙ", "አቆመ", "አቁመ", "ማቆም", "አበቃ", "አበቁ", "አብቅ", "ማብቃት", "አስቆመ", "አስቆሙ"]]
+DEPUTY = _N("ምክትል")
+NOT_OFFICES = {_N("አባል"), _N("ተወካይ")}  # "is a member" says too little to report
 FORMER = _N("ቀድሞ")  # የቀድሞው ፕሬዚዳንት = the former president
 
 # Amharic negates a perfective verb with አል- … -ም (አልተወያዩም) and an imperfective
@@ -222,6 +235,16 @@ class RelationExtractor:
 
         # ---- 1. title apposition: [የ-ORG/LOC] TITLE PER --------------------
         polities: set[int] = set()   # entities used as the polity of a title
+
+        def add_title(e, title, ti):
+            add(e, "HOLDS_TITLE", None, title, tail_text=title, tail_label="TITLE")
+            polity = next((p for p in reversed(ents)
+                           if p["label"] in ("ORG", "LOC") and p["token_end"] <= ti
+                           and ti - p["token_end"] <= 1 and sid[p["token_start"]] == sid[ti]), None)
+            if polity is not None:
+                add(e, TITLES[title], polity, title)
+                polities.add(polity["token_start"])
+
         for e in ents:
             if e["label"] != "PER":
                 continue
@@ -240,13 +263,46 @@ class RelationExtractor:
             title, ti = found
             if any(FORMER in tokens[k] for k in range(max(0, ti - 4), ti) if sid[k] == sid[ti]):
                 continue  # held the office in the past
-            add(e, "HOLDS_TITLE", None, title, tail_text=title, tail_label="TITLE")
-            polity = next((p for p in reversed(ents)
-                           if p["label"] in ("ORG", "LOC") and p["token_end"] <= ti
-                           and ti - p["token_end"] <= 1 and sid[p["token_start"]] == sid[ti]), None)
-            if polity is not None:
-                add(e, TITLES[title], polity, title)
-                polities.add(polity["token_start"])
+            add_title(e, title, ti)
+
+        # ---- 1b. taking office: PER [የ-ORG/LOC] TITLE ሆኖ ተመረጠ ----------------
+        done = 0                     # end of the last title, so ሚኒስትር inside ጠቅላይ ሚኒስትር is skipped
+        for ti in range(len(tokens)):
+            if ti < done:
+                continue
+            for n in range(4, 0, -1):
+                title = _match_title(tokens, ti, n)
+                if title:
+                    break
+            if title:
+                done = ti + n
+            if not title or title in NOT_OFFICES or any(x["token_start"] < ti + n and ti < x["token_end"] for x in ents):
+                continue
+            rest = tokens[ti + n:sent_end[sid[ti]]]
+            if not rest or any(FORMER in t for t in tokens[max(0, ti - 4):ti]):
+                continue
+            if ti and tokens[ti - 1].endswith(DEPUTY):
+                continue  # a deputy does not hold the office itself
+            verbs = rest[1:4]
+            became = rest[0] in COPULA or (
+                rest[0] in BECOMING and any(t.startswith(v) for t in verbs for v in TAKES_OFFICE)
+                or rest[0] in {_N("ሆነ"), _N("ሆነች"), _N("ሆኑ")} and rest[1:2] in ([], ["።"]))
+            named = rest[0] in MAKING and any(t.startswith(v) for t in verbs for v in APPOINTS)
+            if not became and not named:
+                continue
+            # The office holder is the subject (bare), or the object (-ን) of "named".
+            # Names may end in ን themselves (መኮንን), so a subject is ruled out only
+            # when the analyzer knows the name without it.
+            def is_object(e):
+                last = tokens[e["token_end"] - 1]
+                return last.endswith("ን") if named else self.an.strip_suffix(last)[1].startswith("ን")
+
+            who = [e for e in ents if e["label"] == "PER" and e["token_end"] <= ti
+                   and sid[e["token_start"]] == sid[ti] and not prefix_of(e)
+                   and "ጋር" not in tokens[e["token_end"]:e["token_end"] + 2]
+                   and is_object(e) == named]
+            if who:
+                add_title(who[-1], title, ti)
 
         # ---- 2. pairwise relations with clause-final triggers ---------------
         def modifier(e) -> bool:

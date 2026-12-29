@@ -1,0 +1,18 @@
+# Place names of two words that must stay in one piece (see amner/places.py).
+# One per line, any spelling (it is normalized on load). Text after # is ignored.
+አዲስ አበባ      # Addis Ababa
+ባሕር ዳር       # Bahir Dar
+ድሬ ዳዋ        # Dire Dawa
+አርባ ምንጭ      # Arba Minch
+ደብረ ብርሃን     # Debre Birhan
+ደብረ ማርቆስ     # Debre Markos
+ደብረ ታቦር      # Debre Tabor
+ደብረ ዘይት      # Debre Zeit
+ደቡብ አፍሪካ     # South Africa
+ደቡብ ሱዳን      # South Sudan
+ደቡብ ኮሪያ      # South Korea
+ሰሜን ኮሪያ      # North Korea
+ሳዑዲ አረቢያ     # Saudi Arabia
+ኒው ዮርክ       # New York
+ቡርኪና ፋሶ      # Burkina Faso
+ሴራ ሊዮን       # Sierra Leone

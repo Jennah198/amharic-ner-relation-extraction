@@ -1,4 +1,4 @@
-import { STRINGS, EXAMPLES } from "./i18n.js";
+import { STRINGS, EXAMPLES, SAMPLE } from "./i18n.js";
 
 const $ = (id) => document.getElementById(id);
 const TYPES = ["PER", "ORG", "LOC", "DATE"];
@@ -141,6 +141,16 @@ function arrow() {
   return svg;
 }
 
+/** The empty page shows a finished example, so a visitor sees what to expect. */
+function renderSample() {
+  const s = t(), name = (text, type) => el("b", { lang: "am", data: { t: type } }, text);
+  $("sample").replaceChildren(
+    el("p", { className: "marked", lang: "am" }, ...SAMPLE.parts.map(([text, type]) =>
+      type ? el("span", { className: "mark", data: { t: type } }, text, el("small", {}, s.types[type])) : text)),
+    ...SAMPLE.relations.map(([head, ht, rel, tail, tt]) => el("div", { className: "triple" },
+      name(head, ht), el("span", {}, s.rel[rel]), arrow(), name(tail, tt))));
+}
+
 /** One entry per sentence: the sentence itself, then everything read from it. */
 function renderRelations(cut) {
   const s = t(), labels = new Map(result.entities.map((e) => [e.token_start, e.label]));
@@ -270,6 +280,7 @@ function applyLanguage() {
   say($("problem"), problem);
   say($("how-problem"), howProblem);
   updateCount();
+  renderSample();
   render();
   renderSteps();
 }

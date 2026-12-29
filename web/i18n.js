@@ -8,6 +8,7 @@ export const STRINGS = {
     openFile: "Open a .txt file", clear: "Clear", analyze: "Analyze text", working: "Analyzing…", tryOne: "Try an example",
     emptyTitle: "Your marked-up text appears here",
     emptyBody: "Paste an article or pick an example. People, organisations, places and dates are marked in your own spelling, with the relations between them listed below.",
+    sampleTitle: "For example",
     stale: "You changed the text. Analyze again to update these results.", filterLabel: "Show or hide types",
     copy: "Copy", copied: "Copied", copyFailed: "Copy was blocked", csv: "Save CSV", json: "Save JSON",
     markHint: "Select a marked name to see details or correct it. A dashed outline means the model was unsure.",
@@ -40,6 +41,7 @@ export const STRINGS = {
     openFile: "የ.txt ፋይል ክፈት", clear: "አጥፋ", analyze: "ጽሑፉን ተንትን", working: "በመተንተን ላይ…", tryOne: "ምሳሌ ይሞክሩ",
     emptyTitle: "ምልክት የተደረገበት ጽሑፍ እዚህ ይታያል",
     emptyBody: "ጽሑፍ ያስገቡ ወይም ምሳሌ ይምረጡ። ሰዎች፣ ተቋማት፣ ቦታዎች እና ቀኖች በራስዎ አጻጻፍ ምልክት ይደረግባቸዋል፤ በመካከላቸው ያለው ግንኙነትም ከታች ይዘረዘራል።",
+    sampleTitle: "ለምሳሌ",
     stale: "ጽሑፉን ቀይረዋል። ውጤቱን ለማደስ እንደገና ይተንትኑ።", filterLabel: "ዓይነቶችን አሳይ ወይም ደብቅ",
     copy: "ቅዳ", copied: "ተቀድቷል", copyFailed: "መቅዳት አልተቻለም", csv: "CSV አስቀምጥ", json: "JSON አስቀምጥ",
     markHint: "ዝርዝር ለማየት ወይም ለማረም ምልክት የተደረገበትን ስም ይምረጡ። የተቆራረጠ መስመር ሞዴሉ እርግጠኛ እንዳልሆነ ያሳያል።",
@@ -64,6 +66,11 @@ export const STRINGS = {
     types: { PER: "ሰው", ORG: "ተቋም", LOC: "ቦታ", DATE: "ቀን" },
     rel: { LEADER_OF: "መሪ", HOLDS_TITLE: "ማዕረግ", SPOKESPERSON_OF: "ቃል አቀባይ", MEMBER_OF: "አባል ወይም ተወካይ", MET_WITH: "ተገናኙ", AGREEMENT_WITH: "ስምምነት", CONFLICT_WITH: "ግጭት", LOCATED_IN: "የሚገኝበት", EVENT_DATE: "የተፈጸመበት ቀን" },
   },
+};
+// What the empty page shows: the first example as the model really marks it.
+export const SAMPLE = {
+  parts: [["የኢትዮጵያ", "LOC"], [" ጠቅላይ ሚኒስትር "], ["ዐቢይ አሕመድ", "PER"], [" "], ["ከኬንያው", "LOC"], [" ፕሬዚዳንት "], ["ዊልያም ሩቶ", "PER"], [" ጋር "], ["በናይሮቢ", "LOC"], [" ተወያዩ።"]],
+  relations: [["ዐቢይ አሕመድ", "PER", "LEADER_OF", "ኢትዮጵያ", "LOC"], ["ዊልያም ሩቶ", "PER", "LEADER_OF", "ኬንያ", "LOC"], ["ዐቢይ አሕመድ", "PER", "MET_WITH", "ዊልያም ሩቶ", "PER"]],
 };
 export const EXAMPLES = [
   "የኢትዮጵያ ጠቅላይ ሚኒስትር ዐቢይ አሕመድ ከኬንያው ፕሬዚዳንት ዊልያም ሩቶ ጋር በናይሮቢ ተወያዩ።",
