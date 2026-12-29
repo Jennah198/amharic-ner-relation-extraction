@@ -16,6 +16,7 @@ scrape / download ─► normalize & clean ─► tokenizers ─► MLM adaptati
                        Gradio UI (Hugging Face Space)
 ```
 
+🎬 **[Demo video](docs/mezgeb-demo.mp4)** shows the web site in 34 seconds (the sentences in it are examples, not real news).
 📄 **[PROCESS.md](PROCESS.md)** documents every step in detail, with commands, design decisions and results.
 📊 **[reports/RESULTS.md](reports/RESULTS.md)** collects all metrics. Error analyses are in `reports/eval/`.
 📘 **[docs/Project_Report.pdf](docs/Project_Report.pdf)** is a complete step-by-step report with definitions of every concept.
