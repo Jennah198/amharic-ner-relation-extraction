@@ -108,7 +108,7 @@ def run(text: str):
 
 with gr.Blocks(title="Mezgeb · Amharic NER & Relation Extraction") as demo:
     gr.Markdown("# መዝገብ · Mezgeb\n"
-                "የአማርኛ ስያሜ ለይቶ ማውጫ · Amharic NER & Relation Extraction\n"
+                "የአማርኛ ስያሜ ለይቶ ማውጫ · Amharic NER & Relation Extraction\n\n"
                 "Morphology-aware extraction of **persons, organizations, locations and dates** and of "
                 "**political relations** from Amharic news. Text is homophone-normalized "
                 "(ሐ/ኀ→ሀ, ሠ→ሰ, ዐ→አ, ፀ→ጸ) and clitics (የ-, በ-, ከ-, -ን, -ም …) are analysed per token.")
